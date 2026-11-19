@@ -18,6 +18,7 @@ As regras de extração e o destino dos dados ainda serão definidos.
 | `agente/prompt.md` | Prompt de cada volta do loop |
 | `agente/registro.schema.json` | Schema do registro extraído de um processo |
 | `agamemnon/config.py` | Caminhos e configuração lidos do `.env` |
+| `agamemnon/listar.py` | Exporta a árvore de documentos de um processo coletado pelo Omnius para `documentos.csv` |
 | `scripts/` | Scripts PowerShell do loop |
 
 ## Ambiente
