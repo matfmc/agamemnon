@@ -1,0 +1,13 @@
+# segredos e configuração local
+.env
+# dados de trabalho: têm dado pessoal do SEI e nunca entram no git
+dados/
+estado/
+logs/
+*.csv
+*.sql
+*.dump
+# python
+.venv/
+__pycache__/
+*.pyc

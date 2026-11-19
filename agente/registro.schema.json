@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Registro do Agamemnon",
+  "description": "Schema do registro extraído de um processo. Os campos ainda serão definidos.",
+  "type": "object",
+  "properties": {},
+  "additionalProperties": false
+}
