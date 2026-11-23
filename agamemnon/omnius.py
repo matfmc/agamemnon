@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 
+from . import config
 from .config import CAIXA, OMNIUS_DIR
 
 __all__ = ["CAIXA", "OMNIUS_DIR", "ambiente", "comando"]
@@ -19,7 +20,9 @@ def comando(caixa: str, *args: str) -> list[str]:
 
 
 def ambiente() -> dict[str, str]:
-    """O Omnius usa o próprio .venv e escreve em UTF-8, mesmo com a saída capturada."""
+    """O Omnius usa o próprio .venv, escreve em UTF-8 mesmo com a saída capturada e
+    grava o que baixa dentro da pasta de salvamento (fora do repositório dele)."""
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     env["PYTHONUTF8"] = "1"
+    env["OMNIUS_DADOS"] = str(config.OMNIUS_DADOS)
     return env

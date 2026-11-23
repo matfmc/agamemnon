@@ -3,14 +3,17 @@
     uv run python -m agamemnon.arvore 02126001683202679 [outro ...]   baixa no SEI e exporta
     uv run python -m agamemnon.arvore --sem-baixar 02126001683202679  só reexporta o já baixado
     uv run python -m agamemnon.arvore --caixa "EJUNI" 02126001683202679   baixa por outra caixa
+    uv run python -m agamemnon.arvore --pasta D:/dados 02126001683202679   sem perguntar a pasta
+
+No começo o programa pede a pasta de salvamento (Enter mantém a última).
 
 A navegação no SEI é sempre pela caixa padrão do Agamemnon (`config.CAIXA`, "Auto de
 Infração"), a não ser que `--caixa` peça outra; a caixa em uso aparece na tela.
 
 O SEI manda a árvore como JavaScript (`new infraArvoreNo(...)` para cada nó e
 `new infraArvoreAcao(...)` para os ícones ao lado: unidade geradora, assinatura etc.).
-O Omnius guarda esse HTML bruto em `dados/brutos/arvore/<processo>.json.gz`; aqui ele é
-lido por inteiro, sem descartar nada, e gravado em `<EXTRACAO>/<processo>/`:
+O Omnius guarda esse HTML bruto em `<pasta>/omnius/brutos/arvore/<processo>.json.gz`; aqui
+ele é lido por inteiro, sem descartar nada, e gravado em `<pasta>/agamemnon/<processo>/`:
 
 - `arvore.json`: processo, pastas, documentos com todos os argumentos e todas as ações;
 - `documentos.csv`: uma linha por documento, com as colunas que interessam na leitura.
@@ -26,8 +29,7 @@ import sys
 from html import unescape
 from pathlib import Path
 
-from . import omnius
-from .config import EXTRACAO, OMNIUS_DADOS
+from . import config, omnius
 
 CONTEUDO = {"DOCUMENTO", "DOCUMENTO_MOVIDO", "PROCESSO", "PROCESSO_ANEXADO"}
 
@@ -102,7 +104,7 @@ def _assinaturas(texto: str) -> list[dict]:
 
 def ler(numero: str) -> dict:
     """Lê o bruto do Omnius e devolve a árvore completa."""
-    arq = OMNIUS_DADOS / "brutos" / "arvore" / f"{numero}.json.gz"
+    arq = config.OMNIUS_DADOS / "brutos" / "arvore" / f"{numero}.json.gz"
     if not arq.exists():
         raise SystemExit(f"{numero}: sem árvore baixada ({arq})")
     with gzip.open(arq, "rt", encoding="utf-8") as f:
@@ -162,7 +164,7 @@ COLUNAS = ["ordem", "protocolo", "id", "tipo", "pasta", "titulo", "formato", "ac
 
 
 def exportar(arv: dict) -> Path:
-    pasta = EXTRACAO / arv["numero"]
+    pasta = config.EXTRACAO / arv["numero"]
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "arvore.json").write_text(json.dumps(arv, ensure_ascii=False, indent=2), encoding="utf-8")
     with (pasta / "documentos.csv").open("w", encoding="utf-8-sig", newline="") as f:
@@ -195,9 +197,14 @@ def main(args: list[str]) -> None:
     if "--caixa" in args:
         i = args.index("--caixa")
         caixa, args = args[i + 1], args[:i] + args[i + 2:]
+    pasta = None
+    if "--pasta" in args:
+        i = args.index("--pasta")
+        pasta, args = args[i + 1], args[:i] + args[i + 2:]
     numeros = ["".join(c for c in a if c.isdigit()) for a in args if not a.startswith("--")]
     if not numeros:
         raise SystemExit(__doc__)
+    print(f"salvando em: {config.escolher_dados(pasta)}")
     if not sem_baixar:
         baixar(numeros, caixa)
     for numero in numeros:

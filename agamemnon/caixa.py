@@ -3,15 +3,17 @@
     uv run python -m agamemnon.caixa "EI CT Itaituba"                  lista a caixa
     uv run python -m agamemnon.caixa "EI CT Itaituba" --esperado 1983  e confere a contagem
     uv run python -m agamemnon.caixa                                   caixa padrão (config.CAIXA)
+    uv run python -m agamemnon.caixa "EI CT Itaituba" --pasta D:/dados  sem perguntar a pasta
+
+No começo o programa pede a pasta de salvamento (Enter mantém a última). Ela tem de ficar
+fora de repositório git, porque guarda dado pessoal do SEI.
 
 Quem vai ao SEI é o Omnius (`omnius --unidade <caixa> caixa --eventos`): ele entra, troca
 para a caixa e percorre as páginas da tela de Controle de Processos, com a sessão travada
 nessa tela. O Agamemnon mostra o andamento no painel, confere o total com o que o SEI
-declara e grava `<EXTRACAO>/caixas/<caixa>/processos-<data>.csv`, com duas colunas: o
-número com a máscara e só os dígitos. Tudo é texto: o CSV vai com aspas em todos os campos
-e, ao lado, sai um `.xlsx` com as células em formato de texto, porque o Excel, ao abrir um
-CSV, troca os 17 dígitos por notação científica e come o zero da frente. Se já havia uma
-lista da caixa, a rodada diz quantos processos entraram e quantos saíram.
+declara e grava `<pasta>/agamemnon/caixas/<caixa>/processos-<data>.csv`, com duas colunas:
+o número com a máscara e só os dígitos, as duas como texto (aspas em todos os campos). Se já
+havia uma lista da caixa, a rodada diz quantos processos entraram e quantos saíram.
 
 Para rodar numa janela própria, com o painel: `scripts/listar-caixa.ps1`.
 """
@@ -25,12 +27,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from openpyxl import Workbook
 from rich.console import Console
 from rich.live import Live
 
-from . import omnius
-from .config import CAIXAS, LOGS
+from . import config, omnius
+from .config import LOGS
 from .painel import Painel, abertura
 
 
@@ -42,21 +43,8 @@ def gravar_csv(processos: list[dict], arquivo: Path) -> None:
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     with arquivo.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";", quoting=csv.QUOTE_ALL)
-        w.writerows(_linhas(processos))
-    planilha = Workbook()
-    aba = planilha.active
-    aba.title = "processos"
-    for linha in _linhas(processos):
-        aba.append(linha)
-        for celula in aba[aba.max_row]:
-            celula.number_format = "@"  # texto
-    aba.column_dimensions["A"].width = aba.column_dimensions["B"].width = 24
-    planilha.save(arquivo.with_suffix(".xlsx"))
-
-
-def _linhas(processos: list[dict]) -> list[list[str]]:
-    return [["processo", "processo_numeros"]] + [
-        [p["numero"], "".join(c for c in p["numero"] if c.isdigit())] for p in processos]
+        w.writerow(["processo", "processo_numeros"])
+        w.writerows([p["numero"], "".join(c for c in p["numero"] if c.isdigit())] for p in processos)
 
 
 def anterior(destino: Path) -> tuple[Path, set[str]] | None:
@@ -68,13 +56,16 @@ def anterior(destino: Path) -> tuple[Path, set[str]] | None:
         return arquivos[-1], {l[0] for l in list(csv.reader(f, delimiter=";"))[1:]}
 
 
-def listar(caixa: str, esperado: int | None = None) -> int:
+def listar(caixa: str, esperado: int | None = None, pasta: str | None = None) -> int:
+    console = Console()
+    abertura(console)
+    console.print(f"  CAIXA EM USO: [bold]{caixa}[/bold]\n")
+    config.escolher_dados(pasta)
     agora = datetime.now()
-    destino = CAIXAS / _pasta(caixa)
+    destino = config.CAIXAS / _pasta(caixa)
     arq_csv = destino / f"processos-{agora:%Y-%m-%d}.csv"
     LOGS.mkdir(parents=True, exist_ok=True)
     arq_log = LOGS / f"caixa-{_pasta(caixa)}-{agora:%Y-%m-%d-%H%M%S}.log"
-    console = Console()
     painel = Painel(caixa=caixa, caixa_padrao=omnius.CAIXA, destino=destino, log=arq_log)
 
     with arq_log.open("w", encoding="utf-8") as log:
@@ -83,7 +74,7 @@ def listar(caixa: str, esperado: int | None = None) -> int:
             log.flush()
 
         anotar(f"caixa em uso: {caixa} (padrão: {omnius.CAIXA}); destino: {arq_csv}")
-        abertura(console)
+        console.print(f"\n  salvando em: {destino}\n")
         # A saída de erro do Omnius fica na janela: é onde ele mostra a caixa em uso e
         # pede o login a quem supervisiona, quando o .env dele não tem usuário e senha.
         proc = subprocess.Popen(omnius.comando(caixa, "caixa", "--eventos"), cwd=omnius.OMNIUS_DIR,
@@ -164,13 +155,16 @@ def main(args: list[str]) -> int:
     if "--help" in args or "-h" in args:
         print(__doc__)
         return 0
-    esperado = None
+    esperado = pasta = None
     if "--esperado" in args:
         i = args.index("--esperado")
         esperado = int(args[i + 1])
         args = args[:i] + args[i + 2:]
+    if "--pasta" in args:
+        i = args.index("--pasta")
+        pasta, args = args[i + 1], args[:i] + args[i + 2:]
     caixa = args[0] if args else omnius.CAIXA
-    return listar(caixa, esperado)
+    return listar(caixa, esperado, pasta)
 
 
 if __name__ == "__main__":

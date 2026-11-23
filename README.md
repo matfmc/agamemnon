@@ -25,15 +25,27 @@ só quando quem roda pede, e aí o painel a destaca como fora da padrão.
 .\scripts\listar-caixa.ps1 -Caixa 'EI CT Itaituba' -Esperado 1983 -NovaJanela
 ```
 
-Abre uma janela com o painel de andamento, lê o Controle de Processos da caixa pelo Omnius,
-sem abrir processo nenhum, confere o total com o que o SEI declara e grava
-`<AGAMEMNON_EXTRACAO>\caixas\<caixa>\processos-<data>.csv`, com as colunas `processo` (com
-máscara) e `processo_numeros` (só dígitos), separadas por `;`. O log da rodada fica em `logs/`.
+Abre uma janela com o painel de andamento, pede a pasta de salvamento, lê o Controle de
+Processos da caixa pelo Omnius, sem abrir processo nenhum, confere o total com o que o SEI
+declara e grava `<pasta>\agamemnon\caixas\<caixa>\processos-<data>.csv`, com as colunas
+`processo` (com máscara) e `processo_numeros` (só dígitos), separadas por `;` e as duas como
+texto (aspas em todos os campos). O log da rodada fica em `logs/`.
 
-Tudo sai como texto: o CSV com aspas em todos os campos e, ao lado, um `.xlsx` com as células
-em formato de texto. No Excel, abra o `.xlsx`: ao abrir um CSV ele troca os 17 dígitos por
-notação científica e come o zero da frente, mesmo com as aspas. Se já havia uma lista da caixa,
-a rodada diz quantos processos entraram e quantos saíram.
+Se já havia uma lista da caixa, a rodada diz quantos processos entraram e quantos saíram.
+Para abrir no Excel sem perder o zero da frente dos 17 dígitos, importe o CSV como texto.
+
+## Pasta de salvamento
+
+Tudo o que vem do SEI tem dado pessoal e fica fora de qualquer repositório git. Todo programa
+que coleta começa pedindo a pasta de salvamento: Enter mantém a última usada, e uma pasta
+dentro de repositório git é recusada. `--pasta` (ou `-Pasta` no script) responde sem perguntar.
+
+| Dentro da pasta | O que é |
+|---|---|
+| `omnius\` | O que o Omnius baixa: banco, HTML bruto, documentos |
+| `agamemnon\` | O que o Agamemnon produz: listas das caixas, árvores exportadas, pacotes |
+
+A sugestão da primeira vez é `Documentos\Agamemnon-dados` (ou `AGAMEMNON_DADOS` no `.env`).
 
 ## Estrutura
 
@@ -60,4 +72,5 @@ uv sync
 uv run python -m agamemnon.config   # confere os caminhos
 ```
 
-Os dados de trabalho (`dados/`, `estado/`, `logs/`) ficam fora do git porque têm dado pessoal do SEI.
+O estado e os logs (`estado/`, `logs/`) ficam na pasta do projeto, fora do git. Os dados
+coletados ficam na pasta de salvamento.

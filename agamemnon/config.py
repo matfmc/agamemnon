@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -20,18 +21,76 @@ DESKTOP = Path.home() / "Desktop"
 # Regra dura: a caixa (unidade do SEI) em que o Omnius navega para o Agamemnon. Outra
 # caixa só por pedido explícito de quem roda, e sempre mostrada na tela.
 CAIXA = os.getenv("AGAMEMNON_CAIXA") or "Auto de Infração"
-# Repositório e dados do Omnius (só leitura).
+# Repositório do Omnius, que é quem navega no SEI.
 OMNIUS_DIR = _caminho("OMNIUS_DIR", DESKTOP / "omnius")
-OMNIUS_DADOS = _caminho("OMNIUS_DADOS", OMNIUS_DIR / "dados")
-# Pacotes, fila e registros verificados (saída da extração).
-EXTRACAO = _caminho("AGAMEMNON_EXTRACAO", OMNIUS_DADOS / "extracao" / "agamemnon")
-PACOTES = EXTRACAO / "pacotes"
-# Listas de processos por caixa (agamemnon.caixa).
-CAIXAS = EXTRACAO / "caixas"
-VERIFICADO = EXTRACAO / "verificado"
 # Estado do loop e logs, fora do git.
 ESTADO = _caminho("AGAMEMNON_ESTADO", RAIZ / "estado")
 LOGS = _caminho("AGAMEMNON_LOGS", RAIZ / "logs")
+
+# Pasta de salvamento: tudo o que é coletado do SEI (dado pessoal) fica nela, fora de
+# qualquer repositório git. O programa a pede no começo (`escolher_dados`) e lembra a
+# última resposta; AGAMEMNON_DADOS só muda a sugestão da primeira vez.
+_LEMBRETE = ESTADO / "pasta-de-salvamento.txt"
+DADOS_PADRAO = _caminho("AGAMEMNON_DADOS", Path.home() / "Documents" / "Agamemnon-dados")
+
+
+def dentro_de_git(pasta: Path) -> Path | None:
+    """O repositório git que contém a pasta, se houver."""
+    pasta = pasta.resolve()
+    return next((p for p in (pasta, *pasta.parents) if (p / ".git").exists()), None)
+
+
+def definir_dados(pasta: Path) -> None:
+    """Aponta todos os caminhos de dados para a pasta de salvamento."""
+    global DADOS, OMNIUS_DADOS, EXTRACAO, PACOTES, CAIXAS, VERIFICADO
+    DADOS = Path(pasta)
+    OMNIUS_DADOS = DADOS / "omnius"       # o que o Omnius baixa: banco, brutos, documentos
+    EXTRACAO = DADOS / "agamemnon"        # o que o Agamemnon produz
+    PACOTES = EXTRACAO / "pacotes"
+    CAIXAS = EXTRACAO / "caixas"          # listas de processos por caixa
+    VERIFICADO = EXTRACAO / "verificado"
+
+
+def _lembrada() -> Path:
+    if _LEMBRETE.exists():
+        texto = _LEMBRETE.read_text(encoding="utf-8").strip()
+        if texto:
+            return Path(texto)
+    return DADOS_PADRAO
+
+
+def escolher_dados(pasta: str | Path | None = None) -> Path:
+    """Pergunta a pasta de salvamento a quem está rodando (Enter mantém a última) e a
+    guarda para a próxima vez. Com `pasta` (a opção --pasta) ou sem terminal, não pergunta.
+    Pasta dentro de repositório git é recusada."""
+    perguntar = pasta is None and sys.stdin.isatty()
+    escolhida = Path(pasta) if pasta else DADOS
+    while True:
+        if perguntar:
+            print("PASTA DE SALVAMENTO (fora do git; tem dado pessoal do SEI)")
+            print(f"  Enter mantém: {escolhida}")
+            resposta = input("  ou digite outro caminho: ").strip().strip('"')
+            if resposta:
+                escolhida = Path(resposta).expanduser()
+        repo = dentro_de_git(escolhida) if escolhida.is_absolute() else None
+        if not escolhida.is_absolute():
+            problema = f"informe o caminho completo, e não '{escolhida}'"
+        elif repo:
+            problema = f"{escolhida} fica dentro do repositório git {repo}"
+        else:
+            break
+        if not perguntar:
+            raise SystemExit(f"pasta de salvamento recusada: {problema}")
+        print(f"  RECUSADA: {problema}. Escolha outra.\n")
+        escolhida = _lembrada() if dentro_de_git(_lembrada()) is None else DADOS_PADRAO
+    escolhida.mkdir(parents=True, exist_ok=True)
+    ESTADO.mkdir(parents=True, exist_ok=True)
+    _LEMBRETE.write_text(str(escolhida), encoding="utf-8")
+    definir_dados(escolhida)
+    return escolhida
+
+
+definir_dados(_lembrada())
 
 
 def claude_exe() -> str:
@@ -45,7 +104,7 @@ def claude_exe() -> str:
 
 
 if __name__ == "__main__":
-    for nome in ("RAIZ", "OMNIUS_DIR", "OMNIUS_DADOS", "EXTRACAO", "ESTADO", "LOGS"):
+    for nome in ("RAIZ", "OMNIUS_DIR", "DADOS", "OMNIUS_DADOS", "EXTRACAO", "ESTADO", "LOGS"):
         valor = globals()[nome]
         print(f"{nome:13} {valor}  {'ok' if valor.exists() else '(não existe)'}")
     print(f"{'CAIXA':13} {CAIXA}")
