@@ -11,7 +11,7 @@ import os
 from . import config
 from .config import CAIXA, OMNIUS_DIR
 
-__all__ = ["CAIXA", "OMNIUS_DIR", "ambiente", "comando"]
+__all__ = ["CAIXA", "OMNIUS_DIR", "ambiente", "comando", "mascara"]
 
 
 def comando(caixa: str, *args: str) -> list[str]:
@@ -30,3 +30,9 @@ def ambiente(diario=None) -> dict[str, str]:
     if diario is not None:
         env.update(diario.para_filho())
     return env
+
+
+def mascara(numero: str) -> str:
+    """Só dígitos -> máscara do SEI (17 dígitos: 99999.999999/9999-99)."""
+    d = "".join(c for c in numero if c.isdigit())
+    return f"{d[:5]}.{d[5:11]}/{d[11:15]}-{d[15:]}" if len(d) == 17 else d

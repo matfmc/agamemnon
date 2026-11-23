@@ -55,6 +55,22 @@ CSVs sem ir ao SEI: `uv run python -m agamemnon.arvores "EI CT Itaituba" --sem-b
 As janelas abertas com `-NovaJanela` fecham sozinhas 30 segundos depois de terminar bem. Se
 a rodada parar com erro, a janela fica aberta até alguém ler e apertar Enter.
 
+## Histórico dos processos de uma caixa
+
+```powershell
+.\scripts\historicos-caixa.ps1 -Origem 'EI CT Itaituba' -Limite 20 -NovaJanela   # piloto
+.\scripts\historicos-caixa.ps1 -Origem 'EI CT Itaituba' -NovaJanela              # todos
+```
+
+Funciona como as árvores: lê a lista da caixa de origem, navega pela Auto de Infração e é
+retomável. O Omnius guarda o histórico completo de cada processo ("Consultar Andamento").
+Saída: `historico.csv` na pasta de cada processo e o CSV único
+`<pasta>\agamemnon\caixas\<origem>\historico-<data>.csv`, com data e hora, unidade, CPF e
+nome do servidor e a descrição de cada andamento, do mais antigo para o mais novo.
+
+O histórico é o dado mais sensível da coleta: tem CPF e nome de servidores e, nas descrições,
+nomes e e-mails de pessoas de fora. Fica só na pasta de salvamento.
+
 ## Acompanhamento ao vivo
 
 A janela de comando fica curta: a abertura com a arte, a caixa, uma linha de andamento que
@@ -97,6 +113,8 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `scripts/listar-caixa.ps1` | Abre a janela `NAO FECHAR` e roda a lista da caixa |
 | `agamemnon/arvores.py` | Árvores de todos os processos de uma caixa e o CSV único de documentos |
 | `scripts/arvores-caixa.ps1` | Abre a janela `NAO FECHAR` e roda as árvores da caixa |
+| `agamemnon/historicos.py` | Histórico de todos os processos de uma caixa e o CSV único de andamentos |
+| `scripts/historicos-caixa.ps1` | Abre a janela `NAO FECHAR` e roda os históricos da caixa |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
 | `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |
 
