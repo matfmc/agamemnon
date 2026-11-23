@@ -10,12 +10,14 @@ fora de repositório git, porque guarda dado pessoal do SEI.
 
 Quem vai ao SEI é o Omnius (`omnius --unidade <caixa> caixa --eventos`): ele entra, troca
 para a caixa e percorre as páginas da tela de Controle de Processos, com a sessão travada
-nessa tela. O Agamemnon mostra o andamento no painel, confere o total com o que o SEI
+nessa tela. O Agamemnon conta o andamento em linhas simples, confere o total com o que o SEI
 declara e grava `<pasta>/agamemnon/caixas/<caixa>/processos-<data>.csv`, com duas colunas:
 o número com a máscara e só os dígitos, as duas como texto (aspas em todos os campos). Se já
 havia uma lista da caixa, a rodada diz quantos processos entraram e quantos saíram.
 
-Para rodar numa janela própria, com o painel: `scripts/listar-caixa.ps1`.
+Cada linha da janela vai também para o diário (`logs/eventos-<data>.jsonl`), que o painel
+web (Corrin) lê para mostrar a rodada ao vivo. Para rodar numa janela própria:
+`scripts/listar-caixa.ps1`.
 """
 from __future__ import annotations
 
@@ -23,20 +25,27 @@ import csv
 import json
 import subprocess
 import sys
-import time
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
 from rich.console import Console
-from rich.live import Live
 
 from . import config, omnius
 from .config import LOGS
-from .painel import Painel, abertura
+from .diario import Diario
+from .painel import abertura
+
+ETAPAS = ["Entrar no SEI", "Abrir a caixa", "Ler a lista de processos", "Conferir o total com o SEI",
+          "Gravar o CSV"]
 
 
 def _pasta(caixa: str) -> str:
     return "".join("_" if c in '<>:"/\\|?*' else c for c in caixa).strip()
+
+
+def _milhar(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
 
 
 def gravar_csv(processos: list[dict], arquivo: Path) -> None:
@@ -56,99 +65,82 @@ def anterior(destino: Path) -> tuple[Path, set[str]] | None:
         return arquivos[-1], {l[0] for l in list(csv.reader(f, delimiter=";"))[1:]}
 
 
-def listar(caixa: str, esperado: int | None = None, pasta: str | None = None) -> int:
-    console = Console()
-    abertura(console)
-    console.print(f"  CAIXA EM USO: [bold]{caixa}[/bold]\n")
-    config.escolher_dados(pasta)
-    agora = datetime.now()
-    destino = config.CAIXAS / _pasta(caixa)
-    arq_csv = destino / f"processos-{agora:%Y-%m-%d}.csv"
-    LOGS.mkdir(parents=True, exist_ok=True)
-    arq_log = LOGS / f"caixa-{_pasta(caixa)}-{agora:%Y-%m-%d-%H%M%S}.log"
-    painel = Painel(caixa=caixa, caixa_padrao=omnius.CAIXA, destino=destino, log=arq_log)
-
-    with arq_log.open("w", encoding="utf-8") as log:
-        def anotar(texto: str) -> None:
-            log.write(f"{datetime.now():%H:%M:%S} {texto}\n")
-            log.flush()
-
-        anotar(f"caixa em uso: {caixa} (padrão: {omnius.CAIXA}); destino: {arq_csv}")
-        console.print(f"\n  salvando em: {destino}\n")
-        # A saída de erro do Omnius fica na janela: é onde ele mostra a caixa em uso e
-        # pede o login a quem supervisiona, quando o .env dele não tem usuário e senha.
-        proc = subprocess.Popen(omnius.comando(caixa, "caixa", "--eventos"), cwd=omnius.OMNIUS_DIR,
-                                env=omnius.ambiente(), stdout=subprocess.PIPE, text=True, encoding="utf-8")
-        fim: dict | None = None
-        mudanca = ""
-        live: Live | None = None
+def acompanhar(linhas: Iterable[str], diario: Diario) -> dict | None:
+    """Lê os eventos que o Omnius emite (um JSON por linha) e conta cada um no diário.
+    Devolve o evento final, com o caminho da lista, ou None se o Omnius não chegou ao fim."""
+    fim = None
+    for linha in linhas:
         try:
-            for linha in proc.stdout:
-                try:
-                    ev = json.loads(linha)
-                except ValueError:
-                    anotar(f"omnius: {linha.rstrip()}")
-                    continue
-                tipo = ev.get("evento")
-                if tipo == "login":
-                    anotar(f"entrando no SEI ({ev.get('url')})")
-                elif tipo == "sessao_ok":
-                    anotar(f"sessão aberta na caixa {ev.get('unidade')}")
-                    painel.etapa, painel.inicio_lista = 2, time.monotonic()
-                    console.clear()
-                    live = Live(painel, console=console, refresh_per_second=8)
-                    live.start()
-                elif tipo == "pagina":
-                    painel.pagina, painel.paginas = ev["pagina"], ev["paginas"]
-                    painel.lidos, painel.total = ev["lidos"], ev["total"]
-                    painel.ultimos.extend(ev.get("novos") or [])
-                    anotar(f"página {ev['pagina']}/{ev['paginas']}: {ev['na_pagina']} processos, "
-                           f"{ev['lidos']} de {ev['total']} lidos, {ev['ms']} ms")
-                elif tipo == "erro":
-                    painel.erros += 1
-                    painel.resultado = ev.get("mensagem") or "erro no Omnius"
-                    anotar(f"ERRO: {painel.resultado}")
-                elif tipo == "fim":
-                    fim = ev
-            codigo = proc.wait()
+            ev = json.loads(linha)
+        except ValueError:
+            if linha.strip():
+                diario.diga(f"omnius: {linha.strip()}", nivel="aviso")
+            continue
+        tipo = ev.get("evento")
+        if tipo == "login":
+            diario.diga(f"entrando no SEI ({ev.get('url')})", etapa=0)
+        elif tipo == "sessao_ok":
+            diario.diga(f"sessão aberta na caixa {ev.get('unidade')}; só a lista será lida", etapa=1)
+        elif tipo == "pagina":
+            diario.diga(f"página {ev['pagina']} de {ev['paginas']} · {_milhar(ev['lidos'])} de "
+                        f"{_milhar(ev['total'])} processos · {ev['ms']} ms",
+                        etapa=2, feitos=ev["lidos"], total=ev["total"])
+        elif tipo == "erro":
+            diario.diga(f"o Omnius parou: {ev.get('mensagem') or 'erro sem mensagem'}", nivel="erro")
+        elif tipo == "fim":
+            fim = ev
+    return fim
 
-            if fim is None or codigo not in (0, 2):
-                painel.resultado = painel.resultado or f"o Omnius terminou sem a lista (código {codigo})"
-            else:
-                painel.etapa = 3
-                problema = None
-                if not fim["confere"]:
-                    problema = (f"não confere: o SEI declara {fim['total']} e a leitura achou {fim['lidos']}. "
-                                f"A caixa pode ter mudado durante a leitura; rode de novo")
-                elif esperado is not None and fim["lidos"] != esperado:
-                    problema = f"a caixa tem {fim['lidos']} processos, e o esperado era {esperado}"
-                if problema:
-                    painel.erros += 1
-                    painel.resultado = problema
-                else:
-                    painel.etapa = 4
-                    lista = json.loads(Path(fim["lista"]).read_text(encoding="utf-8"))
-                    antes = anterior(destino)
-                    gravar_csv(lista["processos"], arq_csv)
-                    if antes:
-                        agora_set = {p["numero"] for p in lista["processos"]}
-                        mudanca = (f"desde {antes[0].name}: {len(agora_set - antes[1])} entraram, "
-                                   f"{len(antes[1] - agora_set)} saíram")
-                        anotar(mudanca)
-                    painel.csv, painel.resultado = arq_csv, "ok"
-                    anotar(f"CSV gravado: {arq_csv} ({len(lista['processos'])} processos)")
-                    anotar(f"lista do Omnius: {fim['lista']}; bruto: {fim['bruto']}")
-            painel.fim = time.monotonic()
-            anotar(f"resultado: {painel.resultado}; {painel.lidos} de {painel.total} lidos; "
-                   f"{painel.fim - painel.inicio:.0f} s")
-        finally:
-            if live is not None:
-                live.stop()
-            else:
-                console.print(painel)
-            if mudanca:
-                console.print(f"  [bold]{mudanca}[/bold]")
-    return 0 if painel.resultado == "ok" else 1
+
+def concluir(fim: dict | None, codigo: int, diario: Diario, arq_csv: Path, esperado: int | None = None) -> int:
+    """Confere o total, grava o CSV e fecha a rodada no diário. Devolve o código de saída."""
+    if fim is None or codigo not in (0, 2):
+        diario.fim(f"o Omnius terminou sem a lista (código {codigo}); nada foi gravado", ok=False)
+        return 1
+    if not fim["confere"]:
+        diario.fim(f"NÃO CONFERE: o SEI declara {_milhar(fim['total'])} e a leitura achou {_milhar(fim['lidos'])}. "
+                   f"A caixa pode ter mudado durante a leitura; rode de novo. Nada foi gravado", ok=False, etapa=3)
+        return 1
+    if esperado is not None and fim["lidos"] != esperado:
+        diario.fim(f"a caixa tem {_milhar(fim['lidos'])} processos, e o esperado era {_milhar(esperado)}. "
+                   f"Nada foi gravado", ok=False, etapa=3)
+        return 1
+    diario.diga(f"total confere com o SEI: {_milhar(fim['lidos'])} processos", nivel="ok", etapa=3)
+    lista = json.loads(Path(fim["lista"]).read_text(encoding="utf-8"))
+    antes = anterior(arq_csv.parent)
+    gravar_csv(lista["processos"], arq_csv)
+    contadores = None
+    if antes:
+        agora = {p["numero"] for p in lista["processos"]}
+        contadores = {"entraram": len(agora - antes[1]), "saíram": len(antes[1] - agora)}
+        diario.diga(f"desde {antes[0].name}: {contadores['entraram']} entraram, {contadores['saíram']} saíram",
+                    etapa=4, contadores=contadores)
+    diario.fim(f"CONCLUÍDO: {_milhar(len(lista['processos']))} processos em {arq_csv}", etapa=4,
+               feitos=fim["lidos"], total=fim["total"], contadores=contadores)
+    return 0
+
+
+def listar(caixa: str, esperado: int | None = None, pasta: str | None = None) -> int:
+    abertura(Console())
+    print(f"CAIXA EM USO: {caixa}" + ("" if caixa == omnius.CAIXA else f"   (fora da padrão, que é {omnius.CAIXA})"))
+    print()
+    config.escolher_dados(pasta)
+    destino = config.CAIXAS / _pasta(caixa)
+    arq_csv = destino / f"processos-{datetime.now():%Y-%m-%d}.csv"
+    diario = Diario("agamemnon", LOGS, tarefa=f"Lista da caixa {caixa}", caixa=caixa, caixa_padrao=omnius.CAIXA,
+                    unidade="processos", etapas=ETAPAS, destino=str(destino))
+    print()
+    diario.inicio(f"pedindo ao Omnius a lista da caixa {caixa}; salvando em {destino}", etapa=0)
+    # A saída de erro do Omnius fica na janela: é onde ele mostra a caixa em uso e pede o
+    # login a quem supervisiona, quando o .env dele não tem usuário e senha.
+    proc = subprocess.Popen(omnius.comando(caixa, "caixa", "--eventos"), cwd=omnius.OMNIUS_DIR,
+                            env=omnius.ambiente(), stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    try:
+        fim = acompanhar(proc.stdout, diario)
+        return concluir(fim, proc.wait(), diario, arq_csv, esperado)
+    except BaseException as e:   # inclusive Ctrl+C: a rodada não fica "rodando" para sempre no painel
+        diario.fim(f"interrompido: {type(e).__name__}", ok=False)
+        raise
 
 
 def main(args: list[str]) -> int:

@@ -25,7 +25,7 @@ só quando quem roda pede, e aí o painel a destaca como fora da padrão.
 .\scripts\listar-caixa.ps1 -Caixa 'EI CT Itaituba' -Esperado 1983 -NovaJanela
 ```
 
-Abre uma janela com o painel de andamento, pede a pasta de salvamento, lê o Controle de
+Abre uma janela de comando, pede a pasta de salvamento, lê o Controle de
 Processos da caixa pelo Omnius, sem abrir processo nenhum, confere o total com o que o SEI
 declara e grava `<pasta>\agamemnon\caixas\<caixa>\processos-<data>.csv`, com as colunas
 `processo` (com máscara) e `processo_numeros` (só dígitos), separadas por `;` e as duas como
@@ -33,6 +33,20 @@ texto (aspas em todos os campos). O log da rodada fica em `logs/`.
 
 Se já havia uma lista da caixa, a rodada diz quantos processos entraram e quantos saíram.
 Para abrir no Excel sem perder o zero da frente dos 17 dígitos, importe o CSV como texto.
+
+## Acompanhamento ao vivo
+
+A janela de comando mostra linhas simples. Cada linha vai também para o diário
+(`logs/eventos-<data>.jsonl`, pelo `agamemnon/diario.py`), que o painel web
+[Corrin](https://github.com/matfmc/corrin) lê: uma página, só de leitura, com a caixa em uso,
+o andamento, as etapas e um terminal embutido. Para abrir o painel:
+
+```powershell
+..\corrin\scripts\abrir-painel.ps1
+```
+
+Processamento novo: use `Diario(...).diga(...)` no lugar de `print` e ele aparece no painel
+sem mudar a página.
 
 ## Pasta de salvamento
 
@@ -56,7 +70,8 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `agamemnon/config.py` | Caminhos e configuração lidos do `.env` |
 | `agamemnon/omnius.py` | Monta a chamada do Omnius, sempre com a caixa |
 | `agamemnon/caixa.py` | Lista os processos de uma caixa e grava o CSV |
-| `agamemnon/painel.py` | Painel de andamento da janela (arte, barra, etapas) |
+| `agamemnon/painel.py` | Abertura da janela: a arte do Agamemnon e o letreiro |
+| `agamemnon/diario.py` | Linha na janela e no log que o painel web lê (cópia do contrato do Corrin) |
 | `scripts/listar-caixa.ps1` | Abre a janela `NAO FECHAR` e roda a lista da caixa |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
 | `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |

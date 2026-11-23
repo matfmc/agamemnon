@@ -30,6 +30,8 @@ from html import unescape
 from pathlib import Path
 
 from . import config, omnius
+from .config import LOGS
+from .diario import Diario
 
 CONTEUDO = {"DOCUMENTO", "DOCUMENTO_MOVIDO", "PROCESSO", "PROCESSO_ANEXADO"}
 
@@ -204,15 +206,25 @@ def main(args: list[str]) -> None:
     numeros = ["".join(c for c in a if c.isdigit()) for a in args if not a.startswith("--")]
     if not numeros:
         raise SystemExit(__doc__)
-    print(f"salvando em: {config.escolher_dados(pasta)}")
-    if not sem_baixar:
-        baixar(numeros, caixa)
-    for numero in numeros:
-        arv = ler(numero)
-        pasta = exportar(arv)
-        docs = arv["documentos"]
-        print(f"{arv['protocolo']} · {arv['tipo_processo']} · {len(docs)} documentos "
-              f"({arv['protocolos_declarados']} declarados) -> {pasta}")
+    config.escolher_dados(pasta)
+    # Cada linha vai para a janela e para o diário, que o painel web (Corrin) lê.
+    diario = Diario("agamemnon", LOGS, tarefa=f"Árvore de {len(numeros)} processo(s)", caixa=caixa,
+                    caixa_padrao=omnius.CAIXA, unidade="processos", destino=str(config.EXTRACAO),
+                    etapas=["Baixar no SEI pelo Omnius", "Exportar a árvore"])
+    diario.inicio(f"salvando em {config.DADOS}", etapa=0, feitos=0, total=len(numeros))
+    try:
+        if not sem_baixar:
+            baixar(numeros, caixa)
+        for i, numero in enumerate(numeros, 1):
+            arv = ler(numero)
+            pasta = exportar(arv)
+            docs = arv["documentos"]
+            diario.diga(f"{arv['protocolo']} · {arv['tipo_processo']} · {len(docs)} documentos "
+                        f"({arv['protocolos_declarados']} declarados) -> {pasta}", etapa=1, feitos=i, total=len(numeros))
+    except BaseException as e:   # inclusive SystemExit: a rodada não fica "rodando" no painel
+        diario.fim(f"parou: {e or type(e).__name__}", ok=False)
+        raise
+    diario.fim(f"{len(numeros)} árvore(s) exportada(s)", feitos=len(numeros), total=len(numeros))
 
 
 if __name__ == "__main__":
