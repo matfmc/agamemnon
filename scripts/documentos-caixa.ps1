@@ -6,7 +6,7 @@
 #
 # -Origem e a caixa de onde vieram as arvores (rode antes o arvores-caixa.ps1). A navegacao no SEI
 # e pela caixa padrao do Agamemnon (Auto de Infracao), a nao ser que -Caixa peca outra. Documento
-# sem acesso nao e tentado em outras caixas. Sem -Paralelo, a aba pergunta quantas sessoes usar.
+# sem acesso nao e tentado em outras caixas. Sao 8 sessoes do SEI, a nao ser que -Paralelo peca outro numero.
 # A rodada e retomavel: o que ja foi baixado nao volta ao SEI.
 param(
     [Parameter(Mandatory = $true)][string]$Origem,

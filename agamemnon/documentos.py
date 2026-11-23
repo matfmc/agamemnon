@@ -7,7 +7,7 @@
 Lê o CSV de documentos da caixa (agamemnon.arvores), escolhe os processos com mais documentos
 e pede ao Omnius TODOS os documentos de cada um (`--selecao tudo`), navegando pela caixa
 padrão (Auto de Infração). Documento sem acesso por essa caixa não é tentado em outras: fica
-"NÃO OBTEVE ACESSO". Sem `--paralelo`, a janela pergunta quantas sessões usar (Enter = 8).
+"NÃO OBTEVE ACESSO". São 8 sessões do SEI em paralelo, a não ser que `--paralelo` peça outro número.
 
 Os arquivos ficam onde o Omnius os grava, `<pasta>/omnius/documentos/<processo>/`, com o
 texto extraído ao lado (`.txt`). O catálogo, uma linha por documento, vai para
@@ -128,18 +128,6 @@ def _contar(c: Counter) -> str:
     return " · ".join(f"{k}: {_milhar(v)}" for k, v in c.most_common())
 
 
-def perguntar_sessoes() -> int:
-    if not sys.stdin.isatty():
-        return PADRAO_SESSOES
-    while True:
-        resposta = input(f"SESSÕES DO SEI EM PARALELO (Enter = {PADRAO_SESSOES}): ").strip()
-        if not resposta:
-            return PADRAO_SESSOES
-        if resposta.isdigit() and 1 <= int(resposta) <= 32:
-            return int(resposta)
-        print("  digite um número de 1 a 32")
-
-
 def rodar(origem: str, caixa: str, top: int, paralelo: int | None, pasta: str | None, sem_baixar: bool) -> int:
     abertura(Console())
     print(f"CAIXA EM USO (navegação): {caixa}" + ("" if caixa == omnius.CAIXA else f"   (fora da padrão, que é {omnius.CAIXA})"))
@@ -147,8 +135,8 @@ def rodar(origem: str, caixa: str, top: int, paralelo: int | None, pasta: str | 
     print("O QUE BAIXA:              TODOS os documentos; sem acesso fica 'NÃO OBTEVE ACESSO'\n")
     config.escolher_dados(pasta)
     arq_arvores, processos = escolher(origem, top)
-    if not sem_baixar and paralelo is None:
-        paralelo = perguntar_sessoes()
+    paralelo = paralelo or PADRAO_SESSOES
+    print(f"SESSÕES DO SEI: {paralelo}")
     ESTADO.mkdir(parents=True, exist_ok=True)
     pedidos = ESTADO / f"documentos-{_pasta(origem)}.txt"
     pedidos.write_text("\n".join(n for _, n, _ in processos) + "\n", encoding="utf-8")
