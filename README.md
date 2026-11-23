@@ -30,8 +30,10 @@ sem abrir processo nenhum, confere o total com o que o SEI declara e grava
 `<AGAMEMNON_EXTRACAO>\caixas\<caixa>\processos-<data>.csv`, com as colunas `processo` (com
 máscara) e `processo_numeros` (só dígitos), separadas por `;`. O log da rodada fica em `logs/`.
 
-A coluna só com dígitos tem 17 algarismos e pode começar com zero: no Excel, importe como
-texto, ou ele troca o número por notação científica.
+Tudo sai como texto: o CSV com aspas em todos os campos e, ao lado, um `.xlsx` com as células
+em formato de texto. No Excel, abra o `.xlsx`: ao abrir um CSV ele troca os 17 dígitos por
+notação científica e come o zero da frente, mesmo com as aspas. Se já havia uma lista da caixa,
+a rodada diz quantos processos entraram e quantos saíram.
 
 ## Estrutura
 

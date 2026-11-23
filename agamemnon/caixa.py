@@ -8,7 +8,10 @@ Quem vai ao SEI é o Omnius (`omnius --unidade <caixa> caixa --eventos`): ele en
 para a caixa e percorre as páginas da tela de Controle de Processos, com a sessão travada
 nessa tela. O Agamemnon mostra o andamento no painel, confere o total com o que o SEI
 declara e grava `<EXTRACAO>/caixas/<caixa>/processos-<data>.csv`, com duas colunas: o
-número com a máscara e só os dígitos.
+número com a máscara e só os dígitos. Tudo é texto: o CSV vai com aspas em todos os campos
+e, ao lado, sai um `.xlsx` com as células em formato de texto, porque o Excel, ao abrir um
+CSV, troca os 17 dígitos por notação científica e come o zero da frente. Se já havia uma
+lista da caixa, a rodada diz quantos processos entraram e quantos saíram.
 
 Para rodar numa janela própria, com o painel: `scripts/listar-caixa.ps1`.
 """
@@ -22,6 +25,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from openpyxl import Workbook
 from rich.console import Console
 from rich.live import Live
 
@@ -37,10 +41,31 @@ def _pasta(caixa: str) -> str:
 def gravar_csv(processos: list[dict], arquivo: Path) -> None:
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     with arquivo.open("w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f, delimiter=";")
-        w.writerow(["processo", "processo_numeros"])
-        for p in processos:
-            w.writerow([p["numero"], "".join(c for c in p["numero"] if c.isdigit())])
+        w = csv.writer(f, delimiter=";", quoting=csv.QUOTE_ALL)
+        w.writerows(_linhas(processos))
+    planilha = Workbook()
+    aba = planilha.active
+    aba.title = "processos"
+    for linha in _linhas(processos):
+        aba.append(linha)
+        for celula in aba[aba.max_row]:
+            celula.number_format = "@"  # texto
+    aba.column_dimensions["A"].width = aba.column_dimensions["B"].width = 24
+    planilha.save(arquivo.with_suffix(".xlsx"))
+
+
+def _linhas(processos: list[dict]) -> list[list[str]]:
+    return [["processo", "processo_numeros"]] + [
+        [p["numero"], "".join(c for c in p["numero"] if c.isdigit())] for p in processos]
+
+
+def anterior(destino: Path) -> tuple[Path, set[str]] | None:
+    """A lista mais recente já gravada para a caixa (pode ser a de hoje, que será regravada)."""
+    arquivos = sorted(destino.glob("processos-*.csv"))
+    if not arquivos:
+        return None
+    with arquivos[-1].open(encoding="utf-8-sig", newline="") as f:
+        return arquivos[-1], {l[0] for l in list(csv.reader(f, delimiter=";"))[1:]}
 
 
 def listar(caixa: str, esperado: int | None = None) -> int:
@@ -64,6 +89,7 @@ def listar(caixa: str, esperado: int | None = None) -> int:
         proc = subprocess.Popen(omnius.comando(caixa, "caixa", "--eventos"), cwd=omnius.OMNIUS_DIR,
                                 env=omnius.ambiente(), stdout=subprocess.PIPE, text=True, encoding="utf-8")
         fim: dict | None = None
+        mudanca = ""
         live: Live | None = None
         try:
             for linha in proc.stdout:
@@ -111,7 +137,13 @@ def listar(caixa: str, esperado: int | None = None) -> int:
                 else:
                     painel.etapa = 4
                     lista = json.loads(Path(fim["lista"]).read_text(encoding="utf-8"))
+                    antes = anterior(destino)
                     gravar_csv(lista["processos"], arq_csv)
+                    if antes:
+                        agora_set = {p["numero"] for p in lista["processos"]}
+                        mudanca = (f"desde {antes[0].name}: {len(agora_set - antes[1])} entraram, "
+                                   f"{len(antes[1] - agora_set)} saíram")
+                        anotar(mudanca)
                     painel.csv, painel.resultado = arq_csv, "ok"
                     anotar(f"CSV gravado: {arq_csv} ({len(lista['processos'])} processos)")
                     anotar(f"lista do Omnius: {fim['lista']}; bruto: {fim['bruto']}")
@@ -123,6 +155,8 @@ def listar(caixa: str, esperado: int | None = None) -> int:
                 live.stop()
             else:
                 console.print(painel)
+            if mudanca:
+                console.print(f"  [bold]{mudanca}[/bold]")
     return 0 if painel.resultado == "ok" else 1
 
 

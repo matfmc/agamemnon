@@ -9,6 +9,7 @@ dependencies = [
     "jsonschema>=4.23",
     "psycopg[binary]>=3.2",
     "rich>=15.0.0",
+    "openpyxl>=3.1.5",
 ]
 
 [dependency-groups]
