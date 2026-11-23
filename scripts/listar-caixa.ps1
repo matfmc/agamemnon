@@ -22,7 +22,12 @@ if ($NovaJanela) {
     if ($Caixa) { $argumentos += @('-Caixa', "`"$Caixa`"") }
     if ($Esperado) { $argumentos += @('-Esperado', $Esperado) }
     if ($Pasta) { $argumentos += @('-Pasta', "`"$Pasta`"") }
-    Start-Process powershell.exe -ArgumentList $argumentos -WorkingDirectory $raiz
+    # Abre como aba do Windows Terminal (na janela dele que ja estiver aberta); sem ele, janela comum.
+    if (Get-Command wt.exe -ErrorAction SilentlyContinue) {
+        Start-Process wt.exe -ArgumentList (@('-w', '0', 'new-tab', '-d', "`"$raiz`"", 'powershell.exe') + $argumentos)
+    } else {
+        Start-Process powershell.exe -ArgumentList $argumentos -WorkingDirectory $raiz
+    }
     return
 }
 
@@ -42,12 +47,12 @@ if ($Pasta) { $argumentos += @('--pasta', $Pasta) }
 $codigo = $LASTEXITCODE
 $Host.UI.RawUI.WindowTitle = if ($codigo -eq 0) { "TERMINOU - Agamemnon: lista $nome" } else { "PAROU COM ERRO - Agamemnon: lista $nome" }
 if ($JanelaPropria) {
-    # Janela aberta por -NovaJanela: fecha sozinha 30 s depois de terminar bem. Com erro, fica
+    # Janela aberta por -NovaJanela: fecha sozinha 5 s depois de terminar bem. Com erro, fica
     # aberta ate alguem ler e apertar Enter.
     if ($codigo -eq 0) {
         Write-Host ''
-        Write-Host 'Terminou. Esta janela fecha sozinha em 30 segundos.'
-        Start-Sleep -Seconds 30
+        Write-Host 'Terminou. Esta aba fecha sozinha em 5 segundos.'
+        Start-Sleep -Seconds 5
     } else {
         Write-Host ''
         Read-Host 'Parou com erro. Leia acima e aperte Enter para fechar' | Out-Null

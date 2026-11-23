@@ -52,7 +52,8 @@ com todos os documentos de todos os processos. O documento que aparece na árvor
 consulta não pôde abrir sai com a coluna `acesso` marcada "NÃO OBTEVE ACESSO". Para regerar os
 CSVs sem ir ao SEI: `uv run python -m agamemnon.arvores "EI CT Itaituba" --sem-baixar`.
 
-As janelas abertas com `-NovaJanela` fecham sozinhas 30 segundos depois de terminar bem. Se
+Com `-NovaJanela`, cada rodada abre como uma aba do Windows Terminal (ou uma janela comum, se ele
+não estiver instalado) e fecha sozinha 5 segundos depois de terminar bem. Se
 a rodada parar com erro, a janela fica aberta até alguém ler e apertar Enter.
 
 ## Histórico dos processos de uma caixa
