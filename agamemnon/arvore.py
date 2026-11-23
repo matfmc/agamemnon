@@ -184,11 +184,11 @@ def exportar(arv: dict) -> Path:
     return pasta
 
 
-def baixar(numeros: list[str], caixa: str) -> None:
+def baixar(numeros: list[str], caixa: str, diario=None) -> None:
     """Pede ao Omnius a árvore no SEI (sempre de novo, para vir atualizada)."""
     print(f"CAIXA EM USO: {caixa}" + ("" if caixa == omnius.CAIXA else f"  (padrão: {omnius.CAIXA})"))
     cmd = omnius.comando(caixa, "arvore", *[a for n in numeros for a in ("--numero", n)])
-    r = subprocess.run(cmd, cwd=omnius.OMNIUS_DIR, env=omnius.ambiente())
+    r = subprocess.run(cmd, cwd=omnius.OMNIUS_DIR, env=omnius.ambiente(diario))
     if r.returncode:
         raise SystemExit(f"omnius arvore falhou (código {r.returncode})")
 
@@ -214,7 +214,7 @@ def main(args: list[str]) -> None:
     diario.inicio(f"salvando em {config.DADOS}", etapa=0, feitos=0, total=len(numeros))
     try:
         if not sem_baixar:
-            baixar(numeros, caixa)
+            baixar(numeros, caixa, diario)
         for i, numero in enumerate(numeros, 1):
             arv = ler(numero)
             pasta = exportar(arv)

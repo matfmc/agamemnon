@@ -10,14 +10,14 @@ fora de repositório git, porque guarda dado pessoal do SEI.
 
 Quem vai ao SEI é o Omnius (`omnius --unidade <caixa> caixa --eventos`): ele entra, troca
 para a caixa e percorre as páginas da tela de Controle de Processos, com a sessão travada
-nessa tela. O Agamemnon conta o andamento em linhas simples, confere o total com o que o SEI
-declara e grava `<pasta>/agamemnon/caixas/<caixa>/processos-<data>.csv`, com duas colunas:
+nessa tela. O Agamemnon conta o andamento numa linha só, que se atualiza no lugar, confere
+o total com o que o SEI declara e grava `<pasta>/agamemnon/caixas/<caixa>/processos-<data>.csv`, com duas colunas:
 o número com a máscara e só os dígitos, as duas como texto (aspas em todos os campos). Se já
 havia uma lista da caixa, a rodada diz quantos processos entraram e quantos saíram.
 
-Cada linha da janela vai também para o diário (`logs/eventos-<data>.jsonl`), que o painel
-web (Corrin) lê para mostrar a rodada ao vivo. Para rodar numa janela própria:
-`scripts/listar-caixa.ps1`.
+A janela fica curta: a abertura, a caixa, a linha de andamento e o resultado. O detalhe,
+página por página, vai para o diário (`logs/eventos-<data>.jsonl`), que o painel web (Corrin)
+lê para mostrar a rodada ao vivo. Para rodar numa janela própria: `scripts/listar-caixa.ps1`.
 """
 from __future__ import annotations
 
@@ -67,6 +67,7 @@ def anterior(destino: Path) -> tuple[Path, set[str]] | None:
 
 def acompanhar(linhas: Iterable[str], diario: Diario) -> dict | None:
     """Lê os eventos que o Omnius emite (um JSON por linha) e conta cada um no diário.
+    O que se repete (entrar, abrir, cada página) ocupa uma linha só na janela.
     Devolve o evento final, com o caminho da lista, ou None se o Omnius não chegou ao fim."""
     fim = None
     for linha in linhas:
@@ -78,13 +79,12 @@ def acompanhar(linhas: Iterable[str], diario: Diario) -> dict | None:
             continue
         tipo = ev.get("evento")
         if tipo == "login":
-            diario.diga(f"entrando no SEI ({ev.get('url')})", etapa=0)
+            diario.andamento(f"entrando no SEI ({ev.get('url')})", etapa=0)
         elif tipo == "sessao_ok":
-            diario.diga(f"sessão aberta na caixa {ev.get('unidade')}; só a lista será lida", etapa=1)
+            diario.andamento(f"sessão aberta na caixa {ev.get('unidade')}; só a lista será lida", etapa=1)
         elif tipo == "pagina":
-            diario.diga(f"página {ev['pagina']} de {ev['paginas']} · {_milhar(ev['lidos'])} de "
-                        f"{_milhar(ev['total'])} processos · {ev['ms']} ms",
-                        etapa=2, feitos=ev["lidos"], total=ev["total"])
+            diario.andamento(f"página {ev['pagina']} de {ev['paginas']} · {_milhar(ev['lidos'])} de "
+                             f"{_milhar(ev['total'])} processos", etapa=2, feitos=ev["lidos"], total=ev["total"])
         elif tipo == "erro":
             diario.diga(f"o Omnius parou: {ev.get('mensagem') or 'erro sem mensagem'}", nivel="erro")
         elif tipo == "fim":
@@ -129,12 +129,13 @@ def listar(caixa: str, esperado: int | None = None, pasta: str | None = None) ->
     arq_csv = destino / f"processos-{datetime.now():%Y-%m-%d}.csv"
     diario = Diario("agamemnon", LOGS, tarefa=f"Lista da caixa {caixa}", caixa=caixa, caixa_padrao=omnius.CAIXA,
                     unidade="processos", etapas=ETAPAS, destino=str(destino))
-    print()
-    diario.inicio(f"pedindo ao Omnius a lista da caixa {caixa}; salvando em {destino}", etapa=0)
+    print(f"\nSALVANDO EM: {destino}")
+    print("AO VIVO:     http://127.0.0.1:8765  (painel Corrin, se estiver ligado)\n")
+    diario.inicio(f"pedindo ao Omnius a lista da caixa {caixa}", etapa=0)
     # A saída de erro do Omnius fica na janela: é onde ele mostra a caixa em uso e pede o
     # login a quem supervisiona, quando o .env dele não tem usuário e senha.
     proc = subprocess.Popen(omnius.comando(caixa, "caixa", "--eventos"), cwd=omnius.OMNIUS_DIR,
-                            env=omnius.ambiente(), stdout=subprocess.PIPE, text=True, encoding="utf-8")
+                            env=omnius.ambiente(diario), stdout=subprocess.PIPE, text=True, encoding="utf-8")
     try:
         fim = acompanhar(proc.stdout, diario)
         return concluir(fim, proc.wait(), diario, arq_csv, esperado)

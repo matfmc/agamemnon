@@ -19,10 +19,14 @@ def comando(caixa: str, *args: str) -> list[str]:
     return ["uv", "run", "omnius", "--unidade", caixa, *args]
 
 
-def ambiente() -> dict[str, str]:
+def ambiente(diario=None) -> dict[str, str]:
     """O Omnius usa o próprio .venv, escreve em UTF-8 mesmo com a saída capturada e
-    grava o que baixa dentro da pasta de salvamento (fora do repositório dele)."""
+    grava o que baixa dentro da pasta de salvamento (fora do repositório dele). Com o
+    `diario` da rodada, o diário do Omnius passa a dizer que trabalha para ela: é assim que
+    o painel mostra o motor dentro do cartão do Agamemnon."""
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     env["PYTHONUTF8"] = "1"
     env["OMNIUS_DADOS"] = str(config.OMNIUS_DADOS)
+    if diario is not None:
+        env.update(diario.para_filho())
     return env

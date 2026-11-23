@@ -36,7 +36,8 @@ Para abrir no Excel sem perder o zero da frente dos 17 dígitos, importe o CSV c
 
 ## Acompanhamento ao vivo
 
-A janela de comando mostra linhas simples. Cada linha vai também para o diário
+A janela de comando fica curta: a abertura com a arte, a caixa, uma linha de andamento que
+se atualiza no lugar e o resultado. O detalhe, página por página, vai para o diário
 (`logs/eventos-<data>.jsonl`, pelo `agamemnon/diario.py`), que o painel web
 [Corrin](https://github.com/matfmc/corrin) lê: uma página, só de leitura, com a caixa em uso,
 o andamento, as etapas e um terminal embutido. Para abrir o painel:
