@@ -161,7 +161,8 @@ def ler(numero: str) -> dict:
     }
 
 
-COLUNAS = ["ordem", "protocolo", "id", "tipo", "pasta", "titulo", "formato", "acessivel",
+SEM_ACESSO = "NÃO OBTEVE ACESSO"
+COLUNAS = ["ordem", "protocolo", "id", "tipo", "pasta", "titulo", "formato", "acesso", "acessivel",
            "unidade_sigla", "unidade_nome", "assinaturas", "outras_acoes"]
 
 
@@ -170,7 +171,9 @@ def linha_csv(d: dict) -> dict:
     un = d["unidade_geradora"] or {}
     return {
         "ordem": d["ordem"], "protocolo": d.get("protocolo"), "id": d["id"], "tipo": d["tipo"],
-        "pasta": d["pasta"], "titulo": d["titulo"], "formato": d["formato"], "acessivel": d["acessivel"],
+        "pasta": d["pasta"], "titulo": d["titulo"], "formato": d["formato"],
+        # O documento aparece na árvore, mas a caixa usada na consulta não pôde abri-lo.
+        "acesso": "sim" if d["acessivel"] else SEM_ACESSO, "acessivel": d["acessivel"],
         "unidade_sigla": un.get("sigla"), "unidade_nome": un.get("nome"),
         "assinaturas": " | ".join(", ".join(v for v in s.values() if v) for s in d["assinaturas"]),
         "outras_acoes": ", ".join(sorted({a["tipo"] for a in d["acoes"]} - {"UNIDADE_GERADORA", "ASSINATURA"})),

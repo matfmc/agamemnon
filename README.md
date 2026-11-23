@@ -48,7 +48,9 @@ não mexer na fila da caixa de origem; `-Caixa` muda isso. A rodada é retomáve
 
 Saída: uma pasta por processo em `<pasta>\agamemnon\<processo>\` (`arvore.json` e
 `documentos.csv`) e um CSV único, `<pasta>\agamemnon\caixas\<origem>\documentos-<data>.csv`,
-com todos os documentos de todos os processos.
+com todos os documentos de todos os processos. O documento que aparece na árvore mas a caixa da
+consulta não pôde abrir sai com a coluna `acesso` marcada "NÃO OBTEVE ACESSO". Para regerar os
+CSVs sem ir ao SEI: `uv run python -m agamemnon.arvores "EI CT Itaituba" --sem-baixar`.
 
 As janelas abertas com `-NovaJanela` fecham sozinhas 30 segundos depois de terminar bem. Se
 a rodada parar com erro, a janela fica aberta até alguém ler e apertar Enter.

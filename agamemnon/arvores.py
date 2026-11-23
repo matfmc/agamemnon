@@ -4,6 +4,7 @@
     uv run python -m agamemnon.arvores "EI CT Itaituba" --limite 20     só os 20 primeiros (piloto)
     uv run python -m agamemnon.arvores "EI CT Itaituba" --paralelo 8    sessões do SEI ao mesmo tempo
     uv run python -m agamemnon.arvores "EI CT Itaituba" --caixa "EJUNI"  navega por outra caixa
+    uv run python -m agamemnon.arvores "EI CT Itaituba" --sem-baixar    só reexporta, sem ir ao SEI
 
 O primeiro argumento é a caixa de ORIGEM da lista: de onde vieram os números. A navegação no
 SEI é pela caixa padrão do Agamemnon (`config.CAIXA`, "Auto de Infração"), a não ser que
@@ -12,7 +13,8 @@ SEI é pela caixa padrão do Agamemnon (`config.CAIXA`, "Auto de Infração"), a
 O Omnius abre cada processo e guarda a árvore (a lista de documentos; o conteúdo dos documentos
 não é baixado). A rodada é retomável: o que já tem árvore não volta ao SEI. Depois o Agamemnon
 exporta cada árvore em `<pasta>/agamemnon/<processo>/` e junta todos os documentos em
-`<pasta>/agamemnon/caixas/<origem>/documentos-<data>.csv`.
+`<pasta>/agamemnon/caixas/<origem>/documentos-<data>.csv`. O documento que aparece na árvore
+mas a caixa da consulta não pôde abrir sai marcado, na coluna `acesso`, como "NÃO OBTEVE ACESSO".
 """
 from __future__ import annotations
 
@@ -49,7 +51,7 @@ def exportar_todas(numeros: list[str], origem: str, diario: Diario) -> tuple[int
     brutos = config.OMNIUS_DADOS / "brutos" / "arvore"
     arq = config.CAIXAS / _pasta(origem) / f"documentos-{datetime.now():%Y-%m-%d}.csv"
     arq.parent.mkdir(parents=True, exist_ok=True)
-    feitas = documentos = 0
+    feitas = documentos = sem_acesso = 0
     with arq.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["processo", "processo_numeros", "tipo_processo", *COLUNAS],
                            delimiter=";", quoting=csv.QUOTE_ALL)
@@ -68,12 +70,15 @@ def exportar_todas(numeros: list[str], origem: str, diario: Diario) -> tuple[int
                             "tipo_processo": arv["tipo_processo"], **linha_csv(d)})
             feitas += 1
             documentos += len(arv["documentos"])
+            sem_acesso += sum(1 for d in arv["documentos"] if not d["acessivel"])
             diario.andamento(f"exportando {arv['protocolo']} · {len(arv['documentos'])} documentos",
-                             etapa=1, feitos=i, total=len(numeros), contadores={"documentos": documentos})
+                             etapa=1, feitos=i, total=len(numeros),
+                             contadores={"documentos": documentos, "sem acesso": sem_acesso})
     return feitas, documentos, arq
 
 
-def rodar(origem: str, caixa: str, limite: int = 0, paralelo: int = 8, pasta: str | None = None) -> int:
+def rodar(origem: str, caixa: str, limite: int = 0, paralelo: int = 8, pasta: str | None = None,
+          sem_baixar: bool = False) -> int:
     abertura(Console())
     print(f"CAIXA EM USO (navegação): {caixa}" + ("" if caixa == omnius.CAIXA else f"   (fora da padrão, que é {omnius.CAIXA})"))
     print(f"LISTA DE ORIGEM:          caixa {origem}\n")
@@ -90,12 +95,16 @@ def rodar(origem: str, caixa: str, limite: int = 0, paralelo: int = 8, pasta: st
                     destino=str(config.EXTRACAO), sem_sinal_apos=300)
     print(f"\nSALVANDO EM: {config.EXTRACAO}")
     print("AO VIVO:     http://127.0.0.1:8765  (painel Corrin, se estiver ligado)\n")
-    diario.inicio(f"pedindo ao Omnius as árvores de {_milhar(len(numeros))} processos ({arq_lista.name}), "
-                  f"{paralelo} sessões do SEI", etapa=0)
     try:
-        # A saída do Omnius fica na janela: a caixa em uso, o login se precisar e a linha de andamento.
-        r = subprocess.run(omnius.comando(caixa, "arvore", "--lista", str(pedidos), "--paralelo", str(paralelo),
-                                          "--resumido"), cwd=omnius.OMNIUS_DIR, env=omnius.ambiente(diario))
+        if sem_baixar:
+            diario.inicio(f"reexportando as árvores já baixadas de {_milhar(len(numeros))} processos, sem ir ao SEI", etapa=1)
+            r = subprocess.CompletedProcess([], 0)
+        else:
+            diario.inicio(f"pedindo ao Omnius as árvores de {_milhar(len(numeros))} processos ({arq_lista.name}), "
+                          f"{paralelo} sessões do SEI", etapa=0)
+            # A saída do Omnius fica na janela: a caixa em uso, o login se precisar e a linha de andamento.
+            r = subprocess.run(omnius.comando(caixa, "arvore", "--lista", str(pedidos), "--paralelo", str(paralelo),
+                                              "--resumido"), cwd=omnius.OMNIUS_DIR, env=omnius.ambiente(diario))
         if r.returncode:
             diario.diga(f"o Omnius parou antes do fim (código {r.returncode}); exportando o que já veio", nivel="aviso")
         feitas, documentos, arq = exportar_todas(numeros, origem, diario)
@@ -115,12 +124,15 @@ def main(args: list[str]) -> int:
     if not args or "--help" in args or "-h" in args:
         print(__doc__)
         return 0
+    sem_baixar = "--sem-baixar" in args
+    args = [a for a in args if a != "--sem-baixar"]
     opcoes = {"--limite": "0", "--paralelo": "8", "--caixa": omnius.CAIXA, "--pasta": None}
     for nome in opcoes:
         if nome in args:
             i = args.index(nome)
             opcoes[nome], args = args[i + 1], args[:i] + args[i + 2:]
-    return rodar(args[0], opcoes["--caixa"], int(opcoes["--limite"]), int(opcoes["--paralelo"]), opcoes["--pasta"])
+    return rodar(args[0], opcoes["--caixa"], int(opcoes["--limite"]), int(opcoes["--paralelo"]), opcoes["--pasta"],
+                 sem_baixar)
 
 
 if __name__ == "__main__":
