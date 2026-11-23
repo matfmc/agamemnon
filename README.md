@@ -72,6 +72,31 @@ nome do servidor e a descrição de cada andamento, do mais antigo para o mais n
 O histórico é o dado mais sensível da coleta: tem CPF e nome de servidores e, nas descrições,
 nomes e e-mails de pessoas de fora. Fica só na pasta de salvamento.
 
+## Atualizar e ver o que mudou
+
+Para atualizar os processos de uma caixa noutro dia, na ordem:
+
+```powershell
+..\corrin\scripts\abrir-painel.ps1
+.\scripts\listar-caixa.ps1 -Caixa 'EI CT Itaituba' -NovaJanela
+.\scripts\arvores-caixa.ps1 -Origem 'EI CT Itaituba' -Atualizar -NovaJanela
+.\scripts\historicos-caixa.ps1 -Origem 'EI CT Itaituba' -Atualizar -Paralelo 16 -NovaJanela
+```
+
+Sem `-Atualizar`, árvores e históricos só buscam os processos que ainda não têm arquivo (os
+que entraram na caixa). Com ele, tudo é baixado de novo: é o único jeito seguro de saber se
+um processo ganhou documento ou andamento, porque a tela da caixa não avisa.
+
+Antes de regravar o CSV de cada processo, a rodada o compara com o que acabou de vir e grava,
+ao lado dos CSVs da caixa, `mudancas-arvores-<data-hora>.csv` e
+`mudancas-historicos-<data-hora>.csv`: uma linha por documento novo, que saiu da árvore ou que
+mudou (título, formato, acesso) e por andamento novo, com a hora da coleta anterior e da atual.
+O resumo aparece na janela e no painel ("3 processos mudaram: ..."). Sem mudança, nenhum
+arquivo é criado.
+
+Todo CSV tem a coluna `coletado_em`, com a hora em que aquele dado veio do SEI. A comparação
+só enxerga o que mudou entre duas coletas.
+
 ## Acompanhamento ao vivo
 
 A janela de comando fica curta: a abertura com a arte, a caixa, uma linha de andamento que
@@ -116,6 +141,7 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `scripts/arvores-caixa.ps1` | Abre a janela `NAO FECHAR` e roda as árvores da caixa |
 | `agamemnon/historicos.py` | Histórico de todos os processos de uma caixa e o CSV único de andamentos |
 | `scripts/historicos-caixa.ps1` | Abre a janela `NAO FECHAR` e roda os históricos da caixa |
+| `agamemnon/mudancas.py` | Compara uma coleta com a anterior e grava o relatório do que mudou |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
 | `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |
 

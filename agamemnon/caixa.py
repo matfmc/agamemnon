@@ -48,12 +48,12 @@ def _milhar(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-def gravar_csv(processos: list[dict], arquivo: Path) -> None:
+def gravar_csv(processos: list[dict], arquivo: Path, coletado_em: str = "") -> None:
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     with arquivo.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";", quoting=csv.QUOTE_ALL)
-        w.writerow(["processo", "processo_numeros"])
-        w.writerows([p["numero"], "".join(c for c in p["numero"] if c.isdigit())] for p in processos)
+        w.writerow(["processo", "processo_numeros", "coletado_em"])
+        w.writerows([p["numero"], "".join(c for c in p["numero"] if c.isdigit()), coletado_em] for p in processos)
 
 
 def anterior(destino: Path) -> tuple[Path, set[str]] | None:
@@ -110,7 +110,7 @@ def concluir(fim: dict | None, codigo: int, diario: Diario, arq_csv: Path, esper
     diario.diga(f"total confere com o SEI: {_milhar(fim['lidos'])} processos", nivel="ok", etapa=3)
     lista = json.loads(Path(fim["lista"]).read_text(encoding="utf-8"))
     antes = anterior(arq_csv.parent)
-    gravar_csv(lista["processos"], arq_csv)
+    gravar_csv(lista["processos"], arq_csv, lista.get("coletado_em", ""))
     contadores = None
     if antes:
         agora = {p["numero"] for p in lista["processos"]}

@@ -3,12 +3,18 @@
     uv run python -m agamemnon.historicos "EI CT Itaituba"                todos os processos da lista
     uv run python -m agamemnon.historicos "EI CT Itaituba" --limite 20    só os 20 primeiros (piloto)
     uv run python -m agamemnon.historicos "EI CT Itaituba" --sem-baixar   só reexporta, sem ir ao SEI
+    uv run python -m agamemnon.historicos "EI CT Itaituba" --atualizar    baixa tudo de novo e diz o que mudou
 
 Funciona como `agamemnon.arvores`: o primeiro argumento é a caixa de ORIGEM da lista, e a
 navegação é pela caixa padrão do Agamemnon ("Auto de Infração"), a não ser que `--caixa` peça
 outra. O Omnius abre cada processo e guarda o histórico completo ("Consultar Andamento"); a
 rodada é retomável. Depois o Agamemnon grava `<pasta>/agamemnon/<processo>/historico.csv` e
-junta tudo em `<pasta>/agamemnon/caixas/<origem>/historico-<data>.csv`.
+junta tudo em `<pasta>/agamemnon/caixas/<origem>/historico-<data>.csv`. A coluna `coletado_em`
+diz quando o histórico veio do SEI.
+
+Sem `--atualizar`, só os processos que ainda não têm histórico vão ao SEI. Com ele, todos são
+baixados de novo. Nos dois casos a rodada compara cada histórico com a exportação anterior do
+processo e grava `mudancas-historicos-<data-hora>.csv` com os andamentos novos.
 
 O histórico tem dado pessoal: o CPF e o nome do servidor de cada andamento, e nomes e e-mails
 de pessoas de fora nas descrições. Tudo é guardado, e por isso fica só na pasta de salvamento.
@@ -30,26 +36,30 @@ from .arvores import numeros_da_caixa
 from .caixa import _milhar, _pasta
 from .config import ESTADO, LOGS
 from .diario import Diario
+from .mudancas import Mudancas, ler_csv
 from .painel import abertura
 from .omnius import mascara
 
 ETAPAS = ["Baixar os históricos pelo Omnius", "Exportar cada histórico", "Juntar os andamentos num CSV"]
-COLUNAS = ["ordem", "data_hora", "unidade", "unidade_nome", "usuario_cpf", "usuario_nome", "descricao"]
+COLUNAS = ["ordem", "data_hora", "unidade", "unidade_nome", "usuario_cpf", "usuario_nome", "descricao",
+           "coletado_em"]
 
 
 def _linhas(dados: dict) -> list[dict]:
     # O SEI lista do mais novo para o mais antigo; a ordem 0 é o primeiro andamento do processo.
     andamentos = list(reversed(dados["andamentos"]))
     return [{"ordem": i, "data_hora": a["data_hora"], "unidade": a["unidade"], "unidade_nome": a["unidade_nome"],
-             "usuario_cpf": a["usuario"], "usuario_nome": a["usuario_nome"], "descricao": a["descricao"]}
+             "usuario_cpf": a["usuario"], "usuario_nome": a["usuario_nome"], "descricao": a["descricao"],
+             "coletado_em": dados.get("coletado_em")}
             for i, a in enumerate(andamentos)]
 
 
-def exportar_todos(numeros: list[str], origem: str, diario: Diario) -> tuple[int, int, Path]:
+def exportar_todos(numeros: list[str], origem: str, diario: Diario) -> tuple[int, int, Path, Mudancas]:
     brutos = config.OMNIUS_DADOS / "brutos" / "historico"
     arq = config.CAIXAS / _pasta(origem) / f"historico-{datetime.now():%Y-%m-%d}.csv"
     arq.parent.mkdir(parents=True, exist_ok=True)
     feitos = total = 0
+    mudancas = Mudancas()
     with arq.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["processo", "processo_numeros", *COLUNAS], delimiter=";", quoting=csv.QUOTE_ALL)
         w.writeheader()
@@ -65,6 +75,8 @@ def exportar_todos(numeros: list[str], origem: str, diario: Diario) -> tuple[int
                 continue
             pasta = config.EXTRACAO / numero
             pasta.mkdir(parents=True, exist_ok=True)
+            antes = ler_csv(pasta / "historico.csv")   # antes de regravar
+            mudancas.andamentos(mascara(numero), numero, antes, linhas, linhas[0]["coletado_em"] if linhas else "")
             with (pasta / "historico.csv").open("w", encoding="utf-8-sig", newline="") as h:
                 wp = csv.DictWriter(h, fieldnames=COLUNAS, delimiter=";", quoting=csv.QUOTE_ALL)
                 wp.writeheader()
@@ -74,12 +86,12 @@ def exportar_todos(numeros: list[str], origem: str, diario: Diario) -> tuple[int
             total += len(linhas)
             diario.andamento(f"exportando {mascara(numero)} · {len(linhas)} andamentos", etapa=1, feitos=i,
                              total=len(numeros), sem_linha=bool(i % 100 and i != len(numeros)),
-                             contadores={"andamentos": total})
-    return feitos, total, arq
+                             contadores={"andamentos": total, "processos que mudaram": len(mudancas.processos)})
+    return feitos, total, arq, mudancas
 
 
 def rodar(origem: str, caixa: str, limite: int = 0, paralelo: int = 8, pasta: str | None = None,
-          sem_baixar: bool = False) -> int:
+          sem_baixar: bool = False, atualizar: bool = False) -> int:
     abertura(Console())
     print(f"CAIXA EM USO (navegação): {caixa}" + ("" if caixa == omnius.CAIXA else f"   (fora da padrão, que é {omnius.CAIXA})"))
     print(f"LISTA DE ORIGEM:          caixa {origem}\n")
@@ -102,18 +114,22 @@ def rodar(origem: str, caixa: str, limite: int = 0, paralelo: int = 8, pasta: st
             codigo = 0
         else:
             diario.inicio(f"pedindo ao Omnius o histórico de {_milhar(len(numeros))} processos ({arq_lista.name}), "
-                          f"{paralelo} sessões do SEI", etapa=0)
-            codigo = subprocess.run(omnius.comando(caixa, "historico", "--lista", str(pedidos), "--paralelo", str(paralelo)),
+                          f"{paralelo} sessões do SEI" + (", baixando tudo de novo" if atualizar else ""), etapa=0)
+            codigo = subprocess.run(omnius.comando(caixa, "historico", "--lista", str(pedidos), "--paralelo", str(paralelo),
+                                                   *(["--refazer"] if atualizar else [])),
                                     cwd=omnius.OMNIUS_DIR, env=omnius.ambiente(diario)).returncode
         if codigo:
             diario.diga(f"o Omnius parou antes do fim (código {codigo}); exportando o que já veio", nivel="aviso")
-        feitos, total, arq = exportar_todos(numeros, origem, diario)
+        feitos, total, arq, mudancas = exportar_todos(numeros, origem, diario)
+        arq_mudancas = mudancas.gravar(arq.parent, "historicos")
     except BaseException as e:
         diario.fim(f"interrompido: {type(e).__name__}", ok=False)
         raise
     faltam = len(numeros) - feitos
     diario.diga(f"{_milhar(total)} andamentos de {_milhar(feitos)} processos em {arq}", etapa=2,
-                contadores={"andamentos": total, "sem histórico": faltam})
+                contadores={"andamentos": total, "sem histórico": faltam, "processos que mudaram": len(mudancas.processos)})
+    diario.diga("O QUE MUDOU: " + mudancas.resumo() + (f" · detalhe em {arq_mudancas}" if arq_mudancas else ""),
+                nivel="aviso" if arq_mudancas else "info", etapa=2)
     diario.fim(f"{'CONCLUÍDO' if not codigo else 'PAROU'}: {_milhar(feitos)} de {_milhar(len(numeros))} históricos"
                + (f"; {_milhar(faltam)} sem histórico (não encontrados ou com erro)" if faltam else ""),
                ok=not codigo, etapa=2, feitos=feitos, total=len(numeros))
@@ -124,15 +140,15 @@ def main(args: list[str]) -> int:
     if not args or "--help" in args or "-h" in args:
         print(__doc__)
         return 0
-    sem_baixar = "--sem-baixar" in args
-    args = [a for a in args if a != "--sem-baixar"]
+    sem_baixar, atualizar = "--sem-baixar" in args, "--atualizar" in args
+    args = [a for a in args if a not in ("--sem-baixar", "--atualizar")]
     opcoes = {"--limite": "0", "--paralelo": "8", "--caixa": omnius.CAIXA, "--pasta": None}
     for nome in opcoes:
         if nome in args:
             i = args.index(nome)
             opcoes[nome], args = args[i + 1], args[:i] + args[i + 2:]
     return rodar(args[0], opcoes["--caixa"], int(opcoes["--limite"]), int(opcoes["--paralelo"]), opcoes["--pasta"],
-                 sem_baixar)
+                 sem_baixar, atualizar)
 
 
 if __name__ == "__main__":

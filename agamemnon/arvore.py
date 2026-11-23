@@ -163,11 +163,11 @@ def ler(numero: str) -> dict:
 
 SEM_ACESSO = "NÃO OBTEVE ACESSO"
 COLUNAS = ["ordem", "protocolo", "id", "tipo", "pasta", "titulo", "formato", "acesso", "acessivel",
-           "unidade_sigla", "unidade_nome", "assinaturas", "outras_acoes"]
+           "unidade_sigla", "unidade_nome", "assinaturas", "outras_acoes", "coletado_em"]
 
 
-def linha_csv(d: dict) -> dict:
-    """Um documento da árvore nas colunas do CSV."""
+def linha_csv(d: dict, coletado_em: str | None = None) -> dict:
+    """Um documento da árvore nas colunas do CSV. `coletado_em` é quando a árvore veio do SEI."""
     un = d["unidade_geradora"] or {}
     return {
         "ordem": d["ordem"], "protocolo": d.get("protocolo"), "id": d["id"], "tipo": d["tipo"],
@@ -177,6 +177,7 @@ def linha_csv(d: dict) -> dict:
         "unidade_sigla": un.get("sigla"), "unidade_nome": un.get("nome"),
         "assinaturas": " | ".join(", ".join(v for v in s.values() if v) for s in d["assinaturas"]),
         "outras_acoes": ", ".join(sorted({a["tipo"] for a in d["acoes"]} - {"UNIDADE_GERADORA", "ASSINATURA"})),
+        "coletado_em": coletado_em,
     }
 
 
@@ -187,7 +188,7 @@ def exportar(arv: dict) -> Path:
     with (pasta / "documentos.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLUNAS, delimiter=";")
         w.writeheader()
-        w.writerows(linha_csv(d) for d in arv["documentos"])
+        w.writerows(linha_csv(d, arv.get("coletado_em")) for d in arv["documentos"])
     return pasta
 
 

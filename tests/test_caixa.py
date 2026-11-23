@@ -43,7 +43,7 @@ def test_lista_vira_csv_de_texto_e_conta_o_que_mudou(tmp_path):
     assert concluir(fim, 0, d, arq) == 0
 
     assert arq.read_text(encoding="utf-8-sig").splitlines()[:2] == [
-        '"processo";"processo_numeros"', '"99999.000000/2026-00";"99999000000202600"']
+        '"processo";"processo_numeros";"coletado_em"', '"99999.000000/2026-00";"99999000000202600";""']
     assert len(list(csv.reader(arq.open(encoding="utf-8-sig"), delimiter=";"))) == 4
     evs = ler()
     assert evs[-1]["estado"] == "fim" and evs[-1]["nivel"] == "ok" and evs[-1]["feitos"] == 3

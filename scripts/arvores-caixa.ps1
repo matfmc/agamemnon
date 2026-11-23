@@ -5,6 +5,7 @@
 #
 # -Origem e a caixa de onde veio a lista (rode antes o listar-caixa.ps1). A navegacao no SEI e pela
 # caixa padrao do Agamemnon (Auto de Infracao), a nao ser que -Caixa peca outra.
+# -Atualizar baixa tudo de novo (mesmo o que ja existe) e a rodada diz o que mudou desde a coleta anterior.
 # A rodada e retomavel: o que ja tem arvore nao volta ao SEI. O conteudo dos documentos nao e baixado.
 param(
     [Parameter(Mandatory = $true)][string]$Origem,
@@ -12,6 +13,7 @@ param(
     [int]$Limite = 0,
     [int]$Paralelo = 8,
     [string]$Pasta,
+    [switch]$Atualizar,
     [switch]$NovaJanela,
     [switch]$JanelaPropria
 )
@@ -23,6 +25,7 @@ if ($NovaJanela) {
                     '-Limite', $Limite, '-Paralelo', $Paralelo)
     if ($Caixa) { $argumentos += @('-Caixa', "`"$Caixa`"") }
     if ($Pasta) { $argumentos += @('-Pasta', "`"$Pasta`"") }
+    if ($Atualizar) { $argumentos += '-Atualizar' }
     # Abre como aba do Windows Terminal (na janela dele que ja estiver aberta); sem ele, janela comum.
     if (Get-Command wt.exe -ErrorAction SilentlyContinue) {
         Start-Process wt.exe -ArgumentList (@('-w', '0', 'new-tab', '-d', "`"$raiz`"", 'powershell.exe') + $argumentos)
@@ -42,6 +45,7 @@ $argumentos = @('run', 'python', '-m', 'agamemnon.arvores', $Origem, '--paralelo
 if ($Limite) { $argumentos += @('--limite', $Limite) }
 if ($Caixa) { $argumentos += @('--caixa', $Caixa) }
 if ($Pasta) { $argumentos += @('--pasta', $Pasta) }
+if ($Atualizar) { $argumentos += '--atualizar' }
 & uv @argumentos
 $codigo = $LASTEXITCODE
 $Host.UI.RawUI.WindowTitle = if ($codigo -eq 0) { "TERMINOU - Agamemnon: arvores da caixa $Origem" } else { "PAROU COM ERRO - Agamemnon: arvores da caixa $Origem" }
