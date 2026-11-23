@@ -2,6 +2,10 @@
 
     uv run python -m agamemnon.arvore 02126001683202679 [outro ...]   baixa no SEI e exporta
     uv run python -m agamemnon.arvore --sem-baixar 02126001683202679  só reexporta o já baixado
+    uv run python -m agamemnon.arvore --caixa "EJUNI" 02126001683202679   baixa por outra caixa
+
+A navegação no SEI é sempre pela caixa padrão do Agamemnon (`config.CAIXA`, "Auto de
+Infração"), a não ser que `--caixa` peça outra; a caixa em uso aparece na tela.
 
 O SEI manda a árvore como JavaScript (`new infraArvoreNo(...)` para cada nó e
 `new infraArvoreAcao(...)` para os ícones ao lado: unidade geradora, assinatura etc.).
@@ -16,14 +20,14 @@ from __future__ import annotations
 import csv
 import gzip
 import json
-import os
 import re
 import subprocess
 import sys
 from html import unescape
 from pathlib import Path
 
-from .config import EXTRACAO, OMNIUS_DADOS, OMNIUS_DIR
+from . import omnius
+from .config import EXTRACAO, OMNIUS_DADOS
 
 CONTEUDO = {"DOCUMENTO", "DOCUMENTO_MOVIDO", "PROCESSO", "PROCESSO_ANEXADO"}
 
@@ -176,22 +180,26 @@ def exportar(arv: dict) -> Path:
     return pasta
 
 
-def baixar(numeros: list[str]) -> None:
+def baixar(numeros: list[str], caixa: str) -> None:
     """Pede ao Omnius a árvore no SEI (sempre de novo, para vir atualizada)."""
-    cmd = ["uv", "run", "omnius", "arvore"] + [a for n in numeros for a in ("--numero", n)]
-    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}  # o Omnius usa o próprio .venv
-    r = subprocess.run(cmd, cwd=OMNIUS_DIR, env=env)
+    print(f"CAIXA EM USO: {caixa}" + ("" if caixa == omnius.CAIXA else f"  (padrão: {omnius.CAIXA})"))
+    cmd = omnius.comando(caixa, "arvore", *[a for n in numeros for a in ("--numero", n)])
+    r = subprocess.run(cmd, cwd=omnius.OMNIUS_DIR, env=omnius.ambiente())
     if r.returncode:
         raise SystemExit(f"omnius arvore falhou (código {r.returncode})")
 
 
 def main(args: list[str]) -> None:
     sem_baixar = "--sem-baixar" in args
+    caixa = omnius.CAIXA
+    if "--caixa" in args:
+        i = args.index("--caixa")
+        caixa, args = args[i + 1], args[:i] + args[i + 2:]
     numeros = ["".join(c for c in a if c.isdigit()) for a in args if not a.startswith("--")]
     if not numeros:
         raise SystemExit(__doc__)
     if not sem_baixar:
-        baixar(numeros)
+        baixar(numeros, caixa)
     for numero in numeros:
         arv = ler(numero)
         pasta = exportar(arv)

@@ -9,7 +9,29 @@ Claude (`claude -p`), valida no schema e grava o resultado.
 Omnius (coleta SEI) ──> pacotes .txt ──> Agamemnon: extração (claude -p) ──> JSON verificado ──> destino
 ```
 
-As regras de extração e o destino dos dados ainda serão definidos.
+Os processos não são só de autos de infração. A navegação e a coleta no SEI ficam no
+Omnius; os processamentos, com ou sem modelo, ficam aqui. As regras de extração e o destino
+dos dados ainda serão definidos.
+
+## Caixa em uso (regra dura)
+
+Toda ida ao SEI passa a caixa (unidade) ao Omnius e a mostra na tela. A caixa padrão do
+Agamemnon é a **Auto de Infração** (`AGAMEMNON_CAIXA` no `.env` muda o padrão). Outra caixa
+só quando quem roda pede, e aí o painel a destaca como fora da padrão.
+
+## Lista de uma caixa
+
+```powershell
+.\scripts\listar-caixa.ps1 -Caixa 'EI CT Itaituba' -Esperado 1983 -NovaJanela
+```
+
+Abre uma janela com o painel de andamento, lê o Controle de Processos da caixa pelo Omnius,
+sem abrir processo nenhum, confere o total com o que o SEI declara e grava
+`<AGAMEMNON_EXTRACAO>\caixas\<caixa>\processos-<data>.csv`, com as colunas `processo` (com
+máscara) e `processo_numeros` (só dígitos), separadas por `;`. O log da rodada fica em `logs/`.
+
+A coluna só com dígitos tem 17 algarismos e pode começar com zero: no Excel, importe como
+texto, ou ele troca o número por notação científica.
 
 ## Estrutura
 
@@ -18,8 +40,12 @@ As regras de extração e o destino dos dados ainda serão definidos.
 | `agente/prompt.md` | Prompt de cada volta do loop |
 | `agente/registro.schema.json` | Schema do registro extraído de um processo |
 | `agamemnon/config.py` | Caminhos e configuração lidos do `.env` |
+| `agamemnon/omnius.py` | Monta a chamada do Omnius, sempre com a caixa |
+| `agamemnon/caixa.py` | Lista os processos de uma caixa e grava o CSV |
+| `agamemnon/painel.py` | Painel de andamento da janela (arte, barra, etapas) |
+| `scripts/listar-caixa.ps1` | Abre a janela `NAO FECHAR` e roda a lista da caixa |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
-| `scripts/` | Scripts PowerShell do loop |
+| `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |
 
 ## Ambiente
 
