@@ -34,6 +34,25 @@ texto (aspas em todos os campos). O log da rodada fica em `logs/`.
 Se já havia uma lista da caixa, a rodada diz quantos processos entraram e quantos saíram.
 Para abrir no Excel sem perder o zero da frente dos 17 dígitos, importe o CSV como texto.
 
+## Árvores de uma caixa
+
+```powershell
+.\scripts\arvores-caixa.ps1 -Origem 'EI CT Itaituba' -Limite 20 -NovaJanela   # piloto
+.\scripts\arvores-caixa.ps1 -Origem 'EI CT Itaituba' -NovaJanela              # todos
+```
+
+Lê a lista já gravada da caixa de origem e pede ao Omnius a árvore de cada processo (a lista de
+documentos; o conteúdo não é baixado). A navegação é pela caixa padrão, Auto de Infração, para
+não mexer na fila da caixa de origem; `-Caixa` muda isso. A rodada é retomável: o que já tem
+árvore não volta ao SEI, então rodar de novo só busca o que faltou.
+
+Saída: uma pasta por processo em `<pasta>\agamemnon\<processo>\` (`arvore.json` e
+`documentos.csv`) e um CSV único, `<pasta>\agamemnon\caixas\<origem>\documentos-<data>.csv`,
+com todos os documentos de todos os processos.
+
+As janelas abertas com `-NovaJanela` fecham sozinhas 30 segundos depois de terminar bem. Se
+a rodada parar com erro, a janela fica aberta até alguém ler e apertar Enter.
+
 ## Acompanhamento ao vivo
 
 A janela de comando fica curta: a abertura com a arte, a caixa, uma linha de andamento que
@@ -74,6 +93,8 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `agamemnon/painel.py` | Abertura da janela: a arte do Agamemnon e o letreiro |
 | `agamemnon/diario.py` | Linha na janela e no log que o painel web lê (cópia do contrato do Corrin) |
 | `scripts/listar-caixa.ps1` | Abre a janela `NAO FECHAR` e roda a lista da caixa |
+| `agamemnon/arvores.py` | Árvores de todos os processos de uma caixa e o CSV único de documentos |
+| `scripts/arvores-caixa.ps1` | Abre a janela `NAO FECHAR` e roda as árvores da caixa |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
 | `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |
 

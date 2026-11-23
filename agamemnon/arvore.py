@@ -165,6 +165,18 @@ COLUNAS = ["ordem", "protocolo", "id", "tipo", "pasta", "titulo", "formato", "ac
            "unidade_sigla", "unidade_nome", "assinaturas", "outras_acoes"]
 
 
+def linha_csv(d: dict) -> dict:
+    """Um documento da árvore nas colunas do CSV."""
+    un = d["unidade_geradora"] or {}
+    return {
+        "ordem": d["ordem"], "protocolo": d.get("protocolo"), "id": d["id"], "tipo": d["tipo"],
+        "pasta": d["pasta"], "titulo": d["titulo"], "formato": d["formato"], "acessivel": d["acessivel"],
+        "unidade_sigla": un.get("sigla"), "unidade_nome": un.get("nome"),
+        "assinaturas": " | ".join(", ".join(v for v in s.values() if v) for s in d["assinaturas"]),
+        "outras_acoes": ", ".join(sorted({a["tipo"] for a in d["acoes"]} - {"UNIDADE_GERADORA", "ASSINATURA"})),
+    }
+
+
 def exportar(arv: dict) -> Path:
     pasta = config.EXTRACAO / arv["numero"]
     pasta.mkdir(parents=True, exist_ok=True)
@@ -172,15 +184,7 @@ def exportar(arv: dict) -> Path:
     with (pasta / "documentos.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLUNAS, delimiter=";")
         w.writeheader()
-        for d in arv["documentos"]:
-            un = d["unidade_geradora"] or {}
-            w.writerow({
-                "ordem": d["ordem"], "protocolo": d.get("protocolo"), "id": d["id"], "tipo": d["tipo"],
-                "pasta": d["pasta"], "titulo": d["titulo"], "formato": d["formato"], "acessivel": d["acessivel"],
-                "unidade_sigla": un.get("sigla"), "unidade_nome": un.get("nome"),
-                "assinaturas": " | ".join(", ".join(v for v in s.values() if v) for s in d["assinaturas"]),
-                "outras_acoes": ", ".join(sorted({a["tipo"] for a in d["acoes"]} - {"UNIDADE_GERADORA", "ASSINATURA"})),
-            })
+        w.writerows(linha_csv(d) for d in arv["documentos"])
     return pasta
 
 

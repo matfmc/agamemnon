@@ -79,12 +79,14 @@ def acompanhar(linhas: Iterable[str], diario: Diario) -> dict | None:
             continue
         tipo = ev.get("evento")
         if tipo == "login":
-            diario.andamento(f"entrando no SEI ({ev.get('url')})", etapa=0)
+            diario.andamento(f"entrando no SEI ({ev.get('url')})", etapa=0, eco_do_motor=True)
         elif tipo == "sessao_ok":
-            diario.andamento(f"sessão aberta na caixa {ev.get('unidade')}; só a lista será lida", etapa=1)
+            diario.andamento(f"sessão aberta na caixa {ev.get('unidade')}; só a lista será lida", etapa=1,
+                             eco_do_motor=True)
         elif tipo == "pagina":
             diario.andamento(f"página {ev['pagina']} de {ev['paginas']} · {_milhar(ev['lidos'])} de "
-                             f"{_milhar(ev['total'])} processos", etapa=2, feitos=ev["lidos"], total=ev["total"])
+                             f"{_milhar(ev['total'])} processos", etapa=2, feitos=ev["lidos"], total=ev["total"],
+                             eco_do_motor=True)
         elif tipo == "erro":
             diario.diga(f"o Omnius parou: {ev.get('mensagem') or 'erro sem mensagem'}", nivel="erro")
         elif tipo == "fim":

@@ -11,13 +11,14 @@ param(
     [string]$Caixa,
     [int]$Esperado = 0,
     [string]$Pasta,
-    [switch]$NovaJanela
+    [switch]$NovaJanela,
+    [switch]$JanelaPropria
 )
 
 $raiz = Split-Path -Parent $PSScriptRoot
 
 if ($NovaJanela) {
-    $argumentos = @('-NoExit', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
+    $argumentos = @('-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-JanelaPropria')
     if ($Caixa) { $argumentos += @('-Caixa', "`"$Caixa`"") }
     if ($Esperado) { $argumentos += @('-Esperado', $Esperado) }
     if ($Pasta) { $argumentos += @('-Pasta', "`"$Pasta`"") }
@@ -40,4 +41,16 @@ if ($Pasta) { $argumentos += @('--pasta', $Pasta) }
 & uv @argumentos
 $codigo = $LASTEXITCODE
 $Host.UI.RawUI.WindowTitle = if ($codigo -eq 0) { "TERMINOU - Agamemnon: lista $nome" } else { "PAROU COM ERRO - Agamemnon: lista $nome" }
+if ($JanelaPropria) {
+    # Janela aberta por -NovaJanela: fecha sozinha 30 s depois de terminar bem. Com erro, fica
+    # aberta ate alguem ler e apertar Enter.
+    if ($codigo -eq 0) {
+        Write-Host ''
+        Write-Host 'Terminou. Esta janela fecha sozinha em 30 segundos.'
+        Start-Sleep -Seconds 30
+    } else {
+        Write-Host ''
+        Read-Host 'Parou com erro. Leia acima e aperte Enter para fechar' | Out-Null
+    }
+}
 exit $codigo
