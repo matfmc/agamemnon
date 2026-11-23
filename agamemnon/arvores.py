@@ -72,7 +72,7 @@ def exportar_todas(numeros: list[str], origem: str, diario: Diario) -> tuple[int
             documentos += len(arv["documentos"])
             sem_acesso += sum(1 for d in arv["documentos"] if not d["acessivel"])
             diario.andamento(f"exportando {arv['protocolo']} · {len(arv['documentos'])} documentos",
-                             etapa=1, feitos=i, total=len(numeros),
+                             etapa=1, feitos=i, total=len(numeros), sem_linha=bool(i % 100 and i != len(numeros)),
                              contadores={"documentos": documentos, "sem acesso": sem_acesso})
     return feitas, documentos, arq
 

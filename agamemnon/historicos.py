@@ -73,7 +73,8 @@ def exportar_todos(numeros: list[str], origem: str, diario: Diario) -> tuple[int
             feitos += 1
             total += len(linhas)
             diario.andamento(f"exportando {mascara(numero)} · {len(linhas)} andamentos", etapa=1, feitos=i,
-                             total=len(numeros), contadores={"andamentos": total})
+                             total=len(numeros), sem_linha=bool(i % 100 and i != len(numeros)),
+                             contadores={"andamentos": total})
     return feitos, total, arq
 
 
