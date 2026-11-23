@@ -72,6 +72,26 @@ nome do servidor e a descrição de cada andamento, do mais antigo para o mais n
 O histórico é o dado mais sensível da coleta: tem CPF e nome de servidores e, nas descrições,
 nomes e e-mails de pessoas de fora. Fica só na pasta de salvamento.
 
+## Documentos dos maiores processos
+
+```powershell
+.\scripts\documentos-caixa.ps1 -Origem 'EI CT Itaituba' -Top 2 -NovaJanela    # piloto
+.\scripts\documentos-caixa.ps1 -Origem 'EI CT Itaituba' -Top 50 -NovaJanela   # os 50 maiores
+```
+
+Escolhe os processos com mais documentos (pelo CSV das árvores) e pede ao Omnius TODOS os
+documentos de cada um, pela caixa Auto de Infração, com 8 sessões (`-Paralelo` muda). Documento
+sem acesso não é tentado em outras caixas: fica "NÃO OBTEVE ACESSO". A rodada é retomável por
+processo: o que já terminou não volta ao SEI; o processo interrompido no meio recomeça.
+
+Os arquivos ficam em `<pasta>\omnius\documentos\<processo>\`, cada documento com o original
+(`.html`, `.pdf` ou a extensão do arquivo) e o texto extraído ao lado (`.txt`). No fim sai
+`catalogo-documentos-<data-hora>.csv`, ao lado dos CSVs da caixa, com uma linha por documento:
+situação, tipo de arquivo, tamanho, páginas, se tem texto e se precisa de OCR.
+
+Na janela aparece a barra dos processos e, embaixo, uma linha por sessão com o documento que
+ela está baixando. O cartão do Corrin mostra o mesmo, mais documentos/s e MB/s.
+
 ## Atualizar e ver o que mudou
 
 Para atualizar os processos de uma caixa noutro dia, na ordem:
@@ -141,6 +161,8 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `scripts/arvores-caixa.ps1` | Abre a janela `NAO FECHAR` e roda as árvores da caixa |
 | `agamemnon/historicos.py` | Histórico de todos os processos de uma caixa e o CSV único de andamentos |
 | `scripts/historicos-caixa.ps1` | Abre a janela `NAO FECHAR` e roda os históricos da caixa |
+| `agamemnon/documentos.py` | Baixa todos os documentos dos maiores processos e monta o catálogo |
+| `scripts/documentos-caixa.ps1` | Abre a aba `NAO FECHAR` e roda o download de documentos |
 | `agamemnon/mudancas.py` | Compara uma coleta com a anterior e grava o relatório do que mudou |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
 | `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |
