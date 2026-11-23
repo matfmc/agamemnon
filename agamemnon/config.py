@@ -31,7 +31,7 @@ LOGS = _caminho("AGAMEMNON_LOGS", RAIZ / "logs")
 # qualquer repositório git. O programa a pede no começo (`escolher_dados`) e lembra a
 # última resposta; AGAMEMNON_DADOS só muda a sugestão da primeira vez.
 _LEMBRETE = ESTADO / "pasta-de-salvamento.txt"
-DADOS_PADRAO = _caminho("AGAMEMNON_DADOS", Path.home() / "Documents" / "Agamemnon-dados")
+DADOS_PADRAO = _caminho("AGAMEMNON_DADOS", Path.home() / "Desktop" / "Agamemnon-dados")
 
 
 def dentro_de_git(pasta: Path) -> Path | None:

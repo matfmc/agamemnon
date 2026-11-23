@@ -45,7 +45,7 @@ dentro de repositório git é recusada. `--pasta` (ou `-Pasta` no script) respon
 | `omnius\` | O que o Omnius baixa: banco, HTML bruto, documentos |
 | `agamemnon\` | O que o Agamemnon produz: listas das caixas, árvores exportadas, pacotes |
 
-A sugestão da primeira vez é `Documentos\Agamemnon-dados` (ou `AGAMEMNON_DADOS` no `.env`).
+A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` no `.env`).
 
 ## Estrutura
 

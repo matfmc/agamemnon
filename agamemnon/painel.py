@@ -104,7 +104,7 @@ class Painel:
         fora = self.caixa != self.caixa_padrao
         texto = Text(justify="center")
         texto.append("CAIXA EM USO\n", style="grey70")
-        texto.append(self.caixa.upper(), style="bold black on yellow" if fora else "bold black on green")
+        texto.append(self.caixa.upper(), style="black on bright_yellow" if fora else "black on bright_green")
         if fora:
             texto.append(f"\nfora da caixa padrão ({self.caixa_padrao}): escolhida de propósito", style="yellow")
         return Panel(texto, border_style="yellow" if fora else "green")
@@ -172,7 +172,7 @@ class Painel:
         if self.resultado == "ok":
             partes.append(Panel(Align.center(Text(
                 f"CONCLUÍDO  ·  {_milhar(self.lidos)} processos  ·  confere com o total do SEI",
-                style="bold black on green")), border_style="green"))
+                style="black on bright_green")), border_style="green"))
         elif self.resultado:
             partes.append(Panel(Text(f"PAROU: {self.resultado}", style="bold red"), border_style="red"))
         else:
