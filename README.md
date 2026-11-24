@@ -135,9 +135,11 @@ o processo, com os documentos (e o link para o arquivo baixado e o texto), os an
 resumo. É só leitura, e tem os mesmos dados pessoais da tabela. Depois de gerar uma tabela
 nova, rode de novo para a página acompanhar.
 
-Se a caixa tiver `respostas-*.csv` (abaixo), a página lê o mais recente: a lista ganha as
-colunas "É auto?", "Nº do AI", "Julgamento 1ª", "Rel. circunst.", "Parado > 3 anos" e "PFE", e o
-processo ganha a aba "Respostas", uma seção por pergunta, com a fonte e a divergência destacadas.
+Se a caixa tiver `respostas-*.csv` (abaixo), a página lê o mais recente: a lista ganha, logo
+depois do processo, uma coluna por pergunta já respondida, na ordem do formulário, com `≠` onde
+GAIJUL e SEI não batem; a coluna do processo fica parada ao rolar para o lado. As perguntas que
+esperam o modelo só entram na lista quando tiverem resposta. O processo ganha a aba "Respostas",
+uma seção por pergunta, com a fonte e a divergência destacadas.
 
 ## Respostas do formulário sem modelo
 

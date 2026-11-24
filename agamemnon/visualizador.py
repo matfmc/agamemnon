@@ -11,7 +11,8 @@ Não vai ao SEI. Lê a `tabela-processos-*.csv` mais recente da caixa (rode ante
     p/<processo>.js   documentos, andamentos e contagens de um processo, lidos ao clicar
 
 Se a caixa tiver um `respostas-*.csv` (de `agamemnon.respostas`), o mais recente entra junto:
-algumas respostas viram colunas da lista e o processo ganha a aba "Respostas".
+cada pergunta já respondida vira uma coluna da lista, logo depois do processo, e o processo
+ganha a aba "Respostas".
 
 Abre com dois cliques no `index.html`, sem servidor: por isso os dados vão em `.js`, que a
 página carrega do disco (um `fetch` de arquivo local o navegador recusa). É só leitura. Tem os
@@ -35,9 +36,33 @@ from .tabela import EM_JSON, _mais_recente
 
 ETAPAS = ["Ler a tabela de processos", "Gravar um arquivo por processo", "Gravar a página"]
 PAGINA = Path(__file__).with_name("visualizador.html")
-# Respostas que vão também para a lista de processos (o resto só aparece ao abrir o processo).
-NA_LISTA = ["p01_e_auto", "p02_numero_ai", "p11_decisao_1a", "p17_relatorio_circunstanciado",
-            "p19_qtd_intervalos_3anos", "p21_manifestacao_pfe"]
+# Título curto de cada pergunta na lista de processos. Só entra na lista a pergunta que já tem
+# resposta em algum processo: as pendentes de modelo ficam na aba Respostas até serem respondidas.
+NA_LISTA = {"01": "É auto?", "02": "Nº do AI", "03": "Embargo", "04": "Apreensão", "05": "Tipo do último doc.",
+            "06": "Unidade do último doc.", "07": "Data do último doc.", "08": "Assunto do último doc.",
+            "09": "Resumo do último doc.", "10": "Prescrição", "11": "Julgamento 1ª", "12": "Julgamento 2ª",
+            "13": "Data da decisão", "14": "Conversão de multa", "15": "PRAD", "16": "Indícios de ciência",
+            "17": "Rel. circunst.", "18": "Indícios aleg. finais", "19": "Parado > 3 anos", "20": "Lavratura",
+            "21": "PFE"}
+
+
+def colunas_da_lista(resp: dict[str, dict]) -> list[dict]:
+    """Uma coluna por pergunta respondida, na ordem do formulário: a chave do valor principal,
+    o título curto e as colunas que dizem se GAIJUL e SEI divergem."""
+    return [{"k": principal, "n": n, "t": NA_LISTA.get(n, texto), "texto": texto,
+             "diverge": [c for c in cols if c.endswith("_diverge")]}
+            for n, texto, principal, cols in respostas.PERGUNTAS
+            if any(l.get(principal) for l in resp.values())]
+
+
+def _na_lista(colunas: list[dict], r: dict) -> dict:
+    """Os valores de um processo para a lista; `<chave>_dv` marca a divergência."""
+    saida = {}
+    for c in colunas:
+        saida[c["k"]] = r.get(c["k"], "")
+        if any(r.get(d) == "sim" for d in c["diverge"]):
+            saida[c["k"] + "_dv"] = 1
+    return saida
 
 
 def _js(chamada: str, dados, fecho: str) -> str:
@@ -62,11 +87,13 @@ def gerar(linhas: list[dict], destino: Path, origem: str, tabela: str, ao_gravar
     for velho in por_processo.glob("*.js"):   # processo que saiu da caixa não fica para trás
         if velho.name not in nomes:
             velho.unlink()
+    colunas = colunas_da_lista(resp)
     resumo = {"caixa": origem, "gerado_em": f"{datetime.now():%Y-%m-%d %H:%M}", "tabela": tabela,
               "respostas": arquivo_respostas if resp else "",
+              "colunas_respostas": [{"k": c["k"], "n": c["n"], "t": c["t"], "texto": c["texto"]} for c in colunas],
               "perguntas": [{"n": n, "texto": t, "colunas": cols} for n, t, _, cols in respostas.PERGUNTAS] if resp else [],
               "processos": [{**{k: v for k, v in l.items() if k not in EM_JSON},
-                             **{k: resp.get(l["processo_numeros"], {}).get(k, "") for k in NA_LISTA if resp}}
+                             **_na_lista(colunas, resp.get(l["processo_numeros"], {}))}
                             for l in linhas]}
     (destino / "processos.js").write_text(_js("window.AGAMEMNON=", resumo, ";"), encoding="utf-8")
     shutil.copyfile(PAGINA, destino / "index.html")

@@ -44,6 +44,18 @@ def test_junta_as_respostas_quando_ha(tmp_path):
     dados = json.loads(resumo.removeprefix("window.AGAMEMNON=").rstrip().removesuffix(";"))
     assert dados["respostas"] == arq_resp.name and dados["perguntas"][0]["n"] == "01"
     assert dados["processos"][0]["p02_numero_ai"] == "12345-B" and dados["processos"][0]["p01_e_auto"] == "sim"
+    # a lista ganha uma coluna por pergunta respondida, na ordem do formulário; as pendentes de modelo ficam fora
+    chaves = [c["k"] for c in dados["colunas_respostas"]]
+    assert chaves[:2] == ["p01_e_auto", "p02_numero_ai"] and chaves == sorted(chaves)
+    assert "p08_assunto_ultimo_documento" not in chaves and "p08_assunto_ultimo_documento" not in dados["processos"][0]
     um = (destino / "p" / f"{NUMERO}.js").read_text(encoding="utf-8")
     proc = json.loads(um.removeprefix("AGAMEMNON_PROCESSO(").rstrip().removesuffix(");"))
     assert proc["respostas"]["p02_fonte"] == "titulo" and proc["respostas"]["p08_fonte"] == "pendente: modelo"
+
+
+def test_lista_marca_a_divergencia():
+    resp = {"1": {"p02_numero_ai": "12345-B", "p02_diverge": "sim"}, "2": {"p02_numero_ai": "67890-B", "p02_diverge": ""}}
+    colunas = visualizador.colunas_da_lista(resp)
+    assert [c["k"] for c in colunas] == ["p02_numero_ai"]
+    assert visualizador._na_lista(colunas, resp["1"]) == {"p02_numero_ai": "12345-B", "p02_numero_ai_dv": 1}
+    assert visualizador._na_lista(colunas, resp["2"]) == {"p02_numero_ai": "67890-B"}

@@ -31,6 +31,13 @@ th[data-k]:hover { color:var(--marca); }
 td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 td.d { white-space:nowrap; font-variant-numeric:tabular-nums; }
 td.mono { font-family:Consolas, monospace; white-space:nowrap; }
+td.resp { white-space:nowrap; }
+td.resp > span:first-child { display:inline-block; max-width:230px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+/* a coluna do processo fica parada enquanto a lista rola para o lado */
+#lista th:first-child, #lista td:first-child { position:sticky; left:0; box-shadow:1px 0 0 var(--linha); }
+#lista th:first-child { z-index:2; }
+#lista td:first-child { background:var(--papel); }
+#lista tbody tr:hover td:first-child, #lista tbody tr.aberto td:first-child { background:var(--sel); }
 #lista tbody tr { cursor:pointer; }
 #lista tbody tr:hover, #lista tbody tr.aberto { background:var(--sel); }
 .fraco { color:var(--fraco); }
@@ -99,17 +106,16 @@ const num = v => v === "" || v == null ? "" : Number(v).toLocaleString("pt-BR");
 const data = (v, hora) => { const m = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d))?/.exec(v || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` + (hora && m[4] ? " " + m[4] : "") : ""; };
 const arquivo = c => "file:///" + encodeURI(String(c).replace(/\\/g, "/")).replace(/#/g, "%23").replace(/\?/g, "%3F");
 
+// Uma coluna por pergunta já respondida (do respostas-*.csv), logo depois do processo.
+const RESP = (A.colunas_respostas || []).map(c => ({k: c.k, t: `${Number(c.n)} · ${c.t}`, dica: c.texto, r: 1,
+  n: c.k === "p19_qtd_intervalos_3anos" ? 1 : 0}));
 const COLS = [
-  {k: "processo", t: "Processo", c: "mono"}, {k: "ano", t: "Ano", n: 1, cru: 1}, {k: "tipo_processo", t: "Tipo do processo"},
+  {k: "processo", t: "Processo", c: "mono"}, ...RESP, {k: "ano", t: "Ano", n: 1, cru: 1}, {k: "tipo_processo", t: "Tipo do processo"},
   {k: "qtd_documentos", t: "Docs", n: 1}, {k: "data_primeiro_documento", t: "1º documento", d: 1},
   {k: "data_ultimo_documento", t: "Último documento", d: 1}, {k: "inacessiveis", t: "Inacessíveis", n: 1},
   {k: "pdf_para_ocr", t: "PDF p/ OCR", n: 1}, {k: "paginas_pdf", t: "Páginas", n: 1}, {k: "tamanho_mb", t: "MB", n: 1},
   {k: "qtd_andamentos", t: "Andamentos", n: 1}, {k: "data_ultimo_andamento", t: "Último andamento", d: 1},
   {k: "dias_sem_andamento", t: "Dias parado", n: 1}, {k: "unidade_ultimo_andamento", t: "Unidade do último andamento"}];
-if (A.respostas) COLS.push(  // colunas do respostas-*.csv, quando o gerador o achou
-  {k: "p01_e_auto", t: "É auto?"}, {k: "p02_numero_ai", t: "Nº do AI", c: "mono"}, {k: "p11_decisao_1a", t: "Julgamento 1ª"},
-  {k: "p17_relatorio_circunstanciado", t: "Rel. circunst."}, {k: "p19_qtd_intervalos_3anos", t: "Parado > 3 anos", n: 1},
-  {k: "p21_manifestacao_pfe", t: "PFE"});
 const NUMERICA = Object.fromEntries(COLS.map(c => [c.k, !!c.n]));
 const estado = {busca: "", ano: "", tipo: "", ordem: "processo", desc: false};
 const porNumero = Object.fromEntries(A.processos.map(p => [p.processo_numeros, p]));
@@ -119,6 +125,12 @@ function contar(lista, chave) { const c = {}; for (const p of lista) c[p[chave]]
 
 function celula(c, p) {
   const v = p[c.k];
+  if (c.r) {  // resposta do formulário: datas no formato daqui, texto longo cortado (inteiro na dica) e a marca de divergência
+    const dv = p[c.k + "_dv"] ? ' <span class="pilula erro" title="GAIJUL e SEI não batem: veja a aba Respostas">≠</span>' : "";
+    if (c.n) return `<td class="n">${Number(v) ? num(v) : '<span class="fraco">' + esc(v) + "</span>"}${dv}</td>`;
+    const txt = String(v ?? "").split(" | ").map(x => /^\d{4}-\d\d-\d\d/.test(x) ? data(x) : x).join(" | ");
+    return `<td class="resp" title="${esc(txt)}"><span>${esc(txt)}</span>${dv}</td>`;
+  }
   if (c.d) return `<td class="d">${data(v)}</td>`;
   if (c.n) return `<td class="n">${c.cru ? esc(v) : (Number(v) ? num(v) : '<span class="fraco">' + esc(v) + "</span>")}</td>`;
   return `<td class="${c.c || ""}">${esc(v)}</td>`;
@@ -131,7 +143,7 @@ function listar() {
   const k = estado.ordem, s = estado.desc ? -1 : 1;
   linhas.sort((a, b) => s * (NUMERICA[k] ? (Number(a[k]) || 0) - (Number(b[k]) || 0) : String(a[k]).localeCompare(String(b[k]), "pt-BR")));
   $("lista").tHead.rows[0].innerHTML = COLS.map(c =>
-    `<th data-k="${c.k}" class="${c.n ? "n" : ""}">${c.t}${k === c.k ? (estado.desc ? " ▼" : " ▲") : ""}</th>`).join("");
+    `<th data-k="${c.k}" class="${c.n ? "n" : ""}"${c.dica ? ` title="${esc(c.dica)}"` : ""}>${c.t}${k === c.k ? (estado.desc ? " ▼" : " ▲") : ""}</th>`).join("");
   $("lista").tBodies[0].innerHTML = linhas.map(p =>
     `<tr data-n="${p.processo_numeros}"${p.processo_numeros === aberto ? ' class="aberto"' : ""}>${COLS.map(c => celula(c, p)).join("")}</tr>`).join("")
     || `<tr><td colspan="${COLS.length}" class="vazio">Nenhum processo com esse filtro.</td></tr>`;
