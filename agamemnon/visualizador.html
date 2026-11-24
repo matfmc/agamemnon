@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agamemnon · processos</title>
+<style>
+:root { --fundo:#f6f5f1; --papel:#fff; --tinta:#1d1f23; --fraco:#6b7078; --linha:#e2e0d9; --marca:#8a5a12; --marca-fundo:#f4e9d4;
+        --ok:#1f7a45; --aviso:#a66a00; --erro:#b3261e; --sel:#fbf3e1; }
+@media (prefers-color-scheme: dark) {
+  :root { --fundo:#15171a; --papel:#1d2024; --tinta:#e8e6e1; --fraco:#9aa0a8; --linha:#30343a; --marca:#e0b060; --marca-fundo:#3a2f1a;
+          --ok:#6fcf97; --aviso:#f0b955; --erro:#f28b82; --sel:#2a2619; }
+}
+* { box-sizing:border-box; }
+html, body { height:100%; }
+body { margin:0; background:var(--fundo); color:var(--tinta); font:13px/1.4 "Segoe UI", system-ui, sans-serif; display:flex; flex-direction:column; }
+header { padding:10px 16px; border-bottom:1px solid var(--linha); background:var(--papel); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+h1 { font-size:15px; margin:0; font-weight:600; }
+h1 small { font-weight:400; color:var(--fraco); margin-left:6px; }
+input, select, button { font:inherit; color:inherit; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:5px 8px; }
+input[type=search] { min-width:240px; }
+button { cursor:pointer; }
+button:hover { border-color:var(--marca); }
+.conta { color:var(--fraco); margin-left:auto; font-variant-numeric:tabular-nums; }
+.rolo { flex:1; overflow:auto; }
+table { border-collapse:collapse; width:100%; background:var(--papel); }
+th, td { padding:5px 10px; border-bottom:1px solid var(--linha); text-align:left; vertical-align:top; }
+th { position:sticky; top:0; background:var(--papel); z-index:1; font-weight:600; white-space:nowrap; box-shadow:0 1px 0 var(--linha); }
+th[data-k] { cursor:pointer; user-select:none; }
+th[data-k]:hover { color:var(--marca); }
+td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+td.d { white-space:nowrap; font-variant-numeric:tabular-nums; }
+td.mono { font-family:Consolas, monospace; white-space:nowrap; }
+#lista tbody tr { cursor:pointer; }
+#lista tbody tr:hover, #lista tbody tr.aberto { background:var(--sel); }
+.fraco { color:var(--fraco); }
+.pilula { display:inline-block; padding:1px 7px; border-radius:10px; font-size:12px; background:var(--marca-fundo); color:var(--marca); white-space:nowrap; }
+.pilula.ok { background:transparent; color:var(--ok); padding-left:0; }
+.pilula.erro { background:transparent; color:var(--erro); padding-left:0; font-weight:600; }
+.pilula.aviso { background:transparent; color:var(--aviso); padding-left:0; }
+
+#detalhe { position:fixed; inset:0 0 0 auto; width:min(1150px, 88vw); background:var(--fundo); border-left:1px solid var(--linha);
+           box-shadow:-12px 0 30px rgba(0,0,0,.18); display:none; flex-direction:column; z-index:5; }
+#detalhe.aberto { display:flex; }
+#detalhe .topo { padding:12px 16px; background:var(--papel); border-bottom:1px solid var(--linha); }
+#detalhe .topo .linha1 { display:flex; align-items:baseline; gap:12px; }
+#detalhe h2 { margin:0; font-size:17px; font-family:Consolas, monospace; }
+#detalhe .fechar { margin-left:auto; }
+.fatos { display:flex; gap:18px; flex-wrap:wrap; margin-top:8px; color:var(--fraco); }
+.fatos b { color:var(--tinta); font-weight:600; }
+.abas { display:flex; gap:4px; padding:8px 16px 0; background:var(--papel); border-bottom:1px solid var(--linha); align-items:center; }
+.abas button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:6px 10px; color:var(--fraco); }
+.abas button.ativa { color:var(--marca); border-bottom-color:var(--marca); font-weight:600; }
+.abas .filtro { margin-left:auto; display:flex; gap:8px; padding-bottom:6px; align-items:center; }
+.grade { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:1px; background:var(--linha); border-bottom:1px solid var(--linha); }
+.grade div { background:var(--papel); padding:8px 12px; }
+.grade span { display:block; color:var(--fraco); font-size:12px; }
+.bloco { padding:12px 16px; }
+.bloco h3 { margin:0 0 6px; font-size:13px; }
+.bloco .pilula { margin:0 4px 4px 0; }
+.titulo small { display:block; color:var(--fraco); }
+a { color:var(--marca); }
+.vazio { padding:30px; text-align:center; color:var(--fraco); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agamemnon <small id="caixa"></small></h1>
+  <input type="search" id="busca" placeholder="Buscar processo, tipo ou unidade">
+  <select id="ano"><option value="">Todos os anos</option></select>
+  <select id="tipo"><option value="">Todos os tipos</option></select>
+  <button id="limpar">Limpar</button>
+  <span class="conta" id="conta"></span>
+</header>
+<div class="rolo"><table id="lista"><thead><tr></tr></thead><tbody></tbody></table></div>
+
+<aside id="detalhe">
+  <div class="topo">
+    <div class="linha1"><h2 id="d-proc"></h2><span id="d-tipo" class="fraco"></span><button class="fechar" id="fechar">Fechar (Esc)</button></div>
+    <div class="fatos" id="d-fatos"></div>
+  </div>
+  <div class="abas">
+    <button data-aba="documentos" class="ativa">Documentos</button>
+    <button data-aba="andamentos">Andamentos</button>
+    <button data-aba="resumo">Resumo</button>
+    <div class="filtro"><select id="d-sit"></select><input type="search" id="d-busca" placeholder="Filtrar"><span class="fraco" id="d-conta"></span></div>
+  </div>
+  <div class="rolo" id="d-corpo"></div>
+</aside>
+
+<script src="processos.js"></script>
+<script>
+"use strict";
+const A = window.AGAMEMNON || {caixa: "", processos: []};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const num = v => v === "" || v == null ? "" : Number(v).toLocaleString("pt-BR");
+const data = (v, hora) => { const m = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d))?/.exec(v || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` + (hora && m[4] ? " " + m[4] : "") : ""; };
+const arquivo = c => "file:///" + encodeURI(String(c).replace(/\\/g, "/")).replace(/#/g, "%23").replace(/\?/g, "%3F");
+
+const COLS = [
+  {k: "processo", t: "Processo", c: "mono"}, {k: "ano", t: "Ano", n: 1, cru: 1}, {k: "tipo_processo", t: "Tipo do processo"},
+  {k: "qtd_documentos", t: "Docs", n: 1}, {k: "data_primeiro_documento", t: "1º documento", d: 1},
+  {k: "data_ultimo_documento", t: "Último documento", d: 1}, {k: "inacessiveis", t: "Inacessíveis", n: 1},
+  {k: "pdf_para_ocr", t: "PDF p/ OCR", n: 1}, {k: "paginas_pdf", t: "Páginas", n: 1}, {k: "tamanho_mb", t: "MB", n: 1},
+  {k: "qtd_andamentos", t: "Andamentos", n: 1}, {k: "data_ultimo_andamento", t: "Último andamento", d: 1},
+  {k: "dias_sem_andamento", t: "Dias parado", n: 1}, {k: "unidade_ultimo_andamento", t: "Unidade do último andamento"}];
+const NUMERICA = Object.fromEntries(COLS.map(c => [c.k, !!c.n]));
+const estado = {busca: "", ano: "", tipo: "", ordem: "processo", desc: false};
+const porNumero = Object.fromEntries(A.processos.map(p => [p.processo_numeros, p]));
+
+function opcoes(sel, valores) { for (const v of valores) sel.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`); }
+function contar(lista, chave) { const c = {}; for (const p of lista) c[p[chave]] = (c[p[chave]] || 0) + 1; return c; }
+
+function celula(c, p) {
+  const v = p[c.k];
+  if (c.d) return `<td class="d">${data(v)}</td>`;
+  if (c.n) return `<td class="n">${c.cru ? esc(v) : (Number(v) ? num(v) : '<span class="fraco">' + esc(v) + "</span>")}</td>`;
+  return `<td class="${c.c || ""}">${esc(v)}</td>`;
+}
+
+function listar() {
+  const termos = estado.busca.toLowerCase().split(/\s+/).filter(Boolean);
+  let linhas = A.processos.filter(p => (!estado.ano || p.ano === estado.ano) && (!estado.tipo || p.tipo_processo === estado.tipo)
+    && termos.every(t => p._busca.includes(t)));
+  const k = estado.ordem, s = estado.desc ? -1 : 1;
+  linhas.sort((a, b) => s * (NUMERICA[k] ? (Number(a[k]) || 0) - (Number(b[k]) || 0) : String(a[k]).localeCompare(String(b[k]), "pt-BR")));
+  $("lista").tHead.rows[0].innerHTML = COLS.map(c =>
+    `<th data-k="${c.k}" class="${c.n ? "n" : ""}">${c.t}${k === c.k ? (estado.desc ? " ▼" : " ▲") : ""}</th>`).join("");
+  $("lista").tBodies[0].innerHTML = linhas.map(p =>
+    `<tr data-n="${p.processo_numeros}"${p.processo_numeros === aberto ? ' class="aberto"' : ""}>${COLS.map(c => celula(c, p)).join("")}</tr>`).join("")
+    || `<tr><td colspan="${COLS.length}" class="vazio">Nenhum processo com esse filtro.</td></tr>`;
+  const docs = linhas.reduce((s, p) => s + Number(p.qtd_documentos), 0);
+  $("conta").textContent = `${num(linhas.length)} de ${num(A.processos.length)} processos · ${num(docs)} documentos`;
+}
+
+// ---------- detalhe de um processo
+let aberto = "", aba = "documentos", atual = null;
+const carregados = {};
+window.AGAMEMNON_PROCESSO = dados => { carregados[dados.processo_numeros] = dados; if (dados.processo_numeros === aberto) { atual = dados; filtroDoc(); desenhar(); } };
+
+function abrir(numero) {
+  const p = porNumero[numero];
+  if (!p) return;
+  aberto = numero; atual = carregados[numero] || null;
+  $("detalhe").classList.add("aberto");
+  $("d-proc").textContent = p.processo;
+  $("d-tipo").textContent = p.tipo_processo;
+  $("d-fatos").innerHTML = [
+    ["Documentos", num(p.qtd_documentos)], ["1º documento", data(p.data_primeiro_documento)], ["Último documento", data(p.data_ultimo_documento)],
+    ["Andamentos", num(p.qtd_andamentos)], ["Último andamento", data(p.data_ultimo_andamento)], ["Dias parado", num(p.dias_sem_andamento)],
+    ["Inacessíveis", num(p.inacessiveis)], ["PDF p/ OCR", num(p.pdf_para_ocr)], ["Tamanho", num(p.tamanho_mb) + " MB"],
+  ].map(([r, v]) => `<span>${r} <b>${v}</b></span>`).join("");
+  $("d-busca").value = "";
+  if (location.hash.slice(1) !== numero) history.replaceState(null, "", "#" + numero);
+  document.querySelectorAll("#lista tr.aberto").forEach(t => t.classList.remove("aberto"));
+  document.querySelector(`#lista tr[data-n="${numero}"]`)?.classList.add("aberto");
+  if (atual) { filtroDoc(); desenhar(); }
+  else {
+    $("d-corpo").innerHTML = '<div class="vazio">Carregando…</div>';
+    const s = document.createElement("script");
+    s.src = `p/${numero}.js`;
+    s.onerror = () => { $("d-corpo").innerHTML = `<div class="vazio">Não achei p/${numero}.js ao lado desta página.</div>`; };
+    document.head.appendChild(s);
+  }
+}
+
+function fechar() { aberto = ""; $("detalhe").classList.remove("aberto"); history.replaceState(null, "", location.pathname);
+  document.querySelectorAll("#lista tr.aberto").forEach(t => t.classList.remove("aberto")); }
+
+function filtroDoc() {
+  const c = contar(atual.documentos.map(d => ({s: sit(d)})), "s");
+  $("d-sit").innerHTML = '<option value="">Todas as situações</option>' + Object.entries(c).map(([s, n]) => `<option value="${esc(s)}">${esc(s)} (${n})</option>`).join("");
+}
+const sit = d => d.inacessivel_por ? "inacessível: " + d.inacessivel_por : d.situacao;
+const classeSit = d => d.inacessivel_por || d.situacao === "erro" ? "erro" : d.situacao === "baixado" ? "ok" : "aviso";
+
+function desenhar() {
+  if (!atual) return;
+  document.querySelectorAll(".abas button").forEach(b => b.classList.toggle("ativa", b.dataset.aba === aba));
+  $("d-sit").style.display = aba === "documentos" ? "" : "none";
+  $("d-busca").style.display = $("d-conta").style.display = aba === "resumo" ? "none" : "";
+  const termos = $("d-busca").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const bate = texto => termos.every(t => texto.toLowerCase().includes(t));
+  if (aba === "documentos") {
+    const s = $("d-sit").value;
+    const docs = atual.documentos.filter(d => (!s || sit(d) === s) && bate([d.sei, d.titulo, d.unidade, d.formato, d.assinaturas, d.pasta].join(" ")));
+    $("d-conta").textContent = `${num(docs.length)} de ${num(atual.documentos.length)}`;
+    $("d-corpo").innerHTML = `<table><thead><tr><th class="n">#</th><th>Entrou em</th><th>SEI</th><th>Documento</th><th>Formato</th><th>Unidade</th>
+      <th>Situação</th><th class="n">Págs.</th><th class="n">KB</th><th>Abrir</th></tr></thead><tbody>` + docs.map(d => `<tr>
+      <td class="n">${d.ordem}</td><td class="d">${data(d.data, 1)}</td><td class="mono">${esc(d.sei)}</td>
+      <td class="titulo">${esc(d.titulo)}${d.assinaturas ? `<small>${esc(d.assinaturas)}</small>` : ""}</td>
+      <td>${esc(String(d.formato).replace(/^documento_/, ""))}</td><td>${esc(d.unidade)}</td>
+      <td><span class="pilula ${classeSit(d)}">${esc(sit(d))}</span>${String(d.ocr).startsWith("PRECISA") ? ' <span class="pilula">OCR</span>' : ""}</td>
+      <td class="n">${d.paginas || ""}</td><td class="n">${d.tamanho_kb ? num(Math.round(d.tamanho_kb)) : ""}</td>
+      <td style="white-space:nowrap">${d.arquivo ? `<a href="${esc(arquivo(d.arquivo))}" target="_blank">${esc(String(d.extensao).replace(".", "") || "arquivo")}</a>` : ""}
+        ${d.texto ? ` · <a href="${esc(arquivo(d.texto))}" target="_blank">texto</a>` : ""}</td></tr>`).join("") + "</tbody></table>"
+      + (docs.length ? "" : '<div class="vazio">Nenhum documento com esse filtro.</div>');
+  } else if (aba === "andamentos") {
+    const ands = atual.andamentos.filter(a => bate([a.unidade, a.usuario_nome, a.descricao].join(" ")));
+    $("d-conta").textContent = `${num(ands.length)} de ${num(atual.andamentos.length)}`;
+    $("d-corpo").innerHTML = `<table><thead><tr><th class="n">#</th><th>Data e hora</th><th>Unidade</th><th>Servidor</th><th>Andamento</th></tr></thead><tbody>`
+      + ands.map(a => `<tr><td class="n">${a.ordem}</td><td class="d">${data(a.data_hora, 1)}</td><td>${esc(a.unidade)}</td>
+        <td title="${esc(a.usuario_cpf)}">${esc(a.usuario_nome)}</td><td>${esc(a.descricao)}</td></tr>`).join("") + "</tbody></table>"
+      + (ands.length ? "" : '<div class="vazio">Nenhum andamento com esse filtro.</div>');
+  } else {
+    const simples = Object.entries(atual).filter(([, v]) => typeof v !== "object");
+    const contagens = [["Formatos no SEI", "formatos"], ["Tipos de arquivo", "tipos_arquivo"], ["Situação", "situacoes"],
+                       ["Unidades geradoras", "unidades_geradoras"], ["Tipos de documento", "tipos_documento"]];
+    $("d-corpo").innerHTML = `<div class="grade">${simples.map(([k, v]) => `<div><span>${esc(k)}</span>${esc(/^\d{4}-\d\d-\d\d/.test(v) ? data(v, 1) : v) || "&nbsp;"}</div>`).join("")}</div>`
+      + contagens.map(([t, k]) => `<div class="bloco"><h3>${t}</h3>${Object.entries(atual[k] || {}).map(([n, q]) => `<span class="pilula">${esc(n)} · ${num(q)}</span>`).join("")}</div>`).join("");
+  }
+}
+
+// ---------- ligações
+for (const p of A.processos) p._busca = [p.processo, p.processo_numeros, p.tipo_processo, p.unidade_ultimo_andamento, p.unidade_geradora_principal].join(" ").toLowerCase();
+$("caixa").textContent = A.caixa ? `caixa ${A.caixa} · gerado em ${data(A.gerado_em, 1)} · ${A.tabela}` : "processos.js não encontrado ao lado desta página";
+document.title = `Agamemnon · ${A.caixa}`;
+opcoes($("ano"), Object.keys(contar(A.processos, "ano")).sort().reverse());
+opcoes($("tipo"), Object.entries(contar(A.processos, "tipo_processo")).sort((a, b) => b[1] - a[1]).map(e => e[0]));
+$("busca").oninput = e => { estado.busca = e.target.value; listar(); };
+$("ano").onchange = e => { estado.ano = e.target.value; listar(); };
+$("tipo").onchange = e => { estado.tipo = e.target.value; listar(); };
+$("limpar").onclick = () => { estado.busca = estado.ano = estado.tipo = ""; $("busca").value = $("ano").value = $("tipo").value = ""; listar(); };
+$("lista").tHead.onclick = e => { const k = e.target.closest("th")?.dataset.k; if (!k) return;
+  if (estado.ordem === k) estado.desc = !estado.desc; else { estado.ordem = k; estado.desc = NUMERICA[k]; } listar(); };
+$("lista").tBodies[0].onclick = e => { const n = e.target.closest("tr")?.dataset.n; if (n) abrir(n); };
+$("fechar").onclick = fechar;
+document.onkeydown = e => { if (e.key === "Escape" && aberto) fechar(); };
+document.querySelector(".abas").onclick = e => { const a = e.target.dataset?.aba; if (a) { aba = a; $("d-busca").value = ""; desenhar(); } };
+$("d-busca").oninput = desenhar; $("d-sit").onchange = desenhar;
+listar();
+if (location.hash.length > 1) abrir(location.hash.slice(1));
+</script>
+</body>
+</html>

@@ -121,6 +121,20 @@ no processo, e não a data escrita nele. O acesso vem do catálogo, e não da co
 baterem. As células JSON passam do limite de 32 mil caracteres do Excel: leia com Python,
 DuckDB ou banco. Por repetir o histórico, a tabela tem dado pessoal e fica só na pasta de salvamento.
 
+### Ver a tabela no navegador
+
+```powershell
+uv run python -m agamemnon.visualizador "EI CT Itaituba" --abrir
+```
+
+Lê a tabela mais recente e grava a pasta `visualizador\` ao lado dela: `index.html` (a página),
+`processos.js` (as colunas simples) e `p\<processo>.js` (um arquivo por processo, lido ao
+clicar). Abre com dois cliques no `index.html`, sem servidor. Em cima fica a tabela de
+processos, com busca, filtro por ano e tipo e ordenação pelo cabeçalho; clicar numa linha abre
+o processo, com os documentos (e o link para o arquivo baixado e o texto), os andamentos e o
+resumo. É só leitura, e tem os mesmos dados pessoais da tabela. Depois de gerar uma tabela
+nova, rode de novo para a página acompanhar.
+
 ## Atualizar e ver o que mudou
 
 Para atualizar os processos de uma caixa noutro dia, na ordem:
@@ -193,6 +207,8 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `agamemnon/documentos.py` | Baixa todos os documentos dos maiores processos e monta o catálogo |
 | `scripts/documentos-caixa.ps1` | Abre a aba `NAO FECHAR` e roda o download de documentos |
 | `agamemnon/tabela.py` | Junta tudo numa tabela de uma linha por processo, com documentos e andamentos em JSON |
+| `agamemnon/visualizador.py` | Gera a página local da tabela: lista de processos e, ao clicar, documentos e andamentos |
+| `agamemnon/visualizador.html` | A página em si, sem dado nenhum; o gerador a copia para a pasta de salvamento |
 | `agamemnon/mudancas.py` | Compara uma coleta com a anterior e grava o relatório do que mudou |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
 | `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |
