@@ -14,6 +14,7 @@ param(
     [int]$Top = 50,
     [int]$Paralelo = 0,
     [string]$Pasta,
+    [string]$Inacessiveis,
     [switch]$NovaJanela,
     [switch]$JanelaPropria
 )
@@ -25,6 +26,7 @@ if ($NovaJanela) {
                     '-Top', $Top, '-Paralelo', $Paralelo)
     if ($Caixa) { $argumentos += @('-Caixa', "`"$Caixa`"") }
     if ($Pasta) { $argumentos += @('-Pasta', "`"$Pasta`"") }
+    if ($Inacessiveis) { $argumentos += @('-Inacessiveis', "`"$Inacessiveis`"") }
     # Abre como aba do Windows Terminal (na janela dele que ja estiver aberta); sem ele, janela comum.
     if (Get-Command wt.exe -ErrorAction SilentlyContinue) {
         Start-Process wt.exe -ArgumentList (@('-w', '0', 'new-tab', '-d', "`"$raiz`"", 'powershell.exe') + $argumentos)
@@ -44,6 +46,7 @@ $argumentos = @('run', 'python', '-m', 'agamemnon.documentos', $Origem, '--top',
 if ($Paralelo) { $argumentos += @('--paralelo', $Paralelo) }
 if ($Caixa) { $argumentos += @('--caixa', $Caixa) }
 if ($Pasta) { $argumentos += @('--pasta', $Pasta) }
+if ($Inacessiveis) { $argumentos += @('--inacessiveis', $Inacessiveis) }
 & uv @argumentos
 $codigo = $LASTEXITCODE
 $Host.UI.RawUI.WindowTitle = if ($codigo -eq 0) { "TERMINOU - Agamemnon: documentos da caixa $Origem" } else { "PAROU COM ERRO - Agamemnon: documentos da caixa $Origem" }

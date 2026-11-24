@@ -89,6 +89,12 @@ Os arquivos ficam em `<pasta>\omnius\documentos\<processo>\`, cada documento com
 `catalogo-documentos-<data-hora>.csv`, ao lado dos CSVs da caixa, com uma linha por documento:
 situação, tipo de arquivo, tamanho, páginas, se tem texto e se precisa de OCR.
 
+Todo catálogo grava ao lado `inacessiveis-documentos-<data-hora>.csv` (um por documento que não
+veio, com o motivo: sem acesso pela caixa, cancelado, movido) e `inacessiveis-processos-...csv`.
+Com `-Inacessiveis <csv>` e `-Caixa`, a rodada tenta de novo, por outra caixa, só os processos
+desse CSV que valem a tentativa; o que já veio não volta ao SEI. Usar outra caixa é exceção à
+regra da Auto de Infração: só a pedido do Matheus.
+
 Na janela aparece a barra dos processos e, embaixo, uma linha por sessão com o documento que
 ela está baixando. O cartão do Corrin mostra o mesmo, mais documentos/s e MB/s.
 
