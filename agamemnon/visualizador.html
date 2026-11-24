@@ -83,6 +83,7 @@ a { color:var(--marca); }
     <button data-aba="documentos" class="ativa">Documentos</button>
     <button data-aba="andamentos">Andamentos</button>
     <button data-aba="resumo">Resumo</button>
+    <button data-aba="respostas" id="aba-respostas" hidden>Respostas</button>
     <div class="filtro"><select id="d-sit"></select><input type="search" id="d-busca" placeholder="Filtrar"><span class="fraco" id="d-conta"></span></div>
   </div>
   <div class="rolo" id="d-corpo"></div>
@@ -105,6 +106,10 @@ const COLS = [
   {k: "pdf_para_ocr", t: "PDF p/ OCR", n: 1}, {k: "paginas_pdf", t: "Páginas", n: 1}, {k: "tamanho_mb", t: "MB", n: 1},
   {k: "qtd_andamentos", t: "Andamentos", n: 1}, {k: "data_ultimo_andamento", t: "Último andamento", d: 1},
   {k: "dias_sem_andamento", t: "Dias parado", n: 1}, {k: "unidade_ultimo_andamento", t: "Unidade do último andamento"}];
+if (A.respostas) COLS.push(  // colunas do respostas-*.csv, quando o gerador o achou
+  {k: "p01_e_auto", t: "É auto?"}, {k: "p02_numero_ai", t: "Nº do AI", c: "mono"}, {k: "p11_decisao_1a", t: "Julgamento 1ª"},
+  {k: "p17_relatorio_circunstanciado", t: "Rel. circunst."}, {k: "p19_qtd_intervalos_3anos", t: "Parado > 3 anos", n: 1},
+  {k: "p21_manifestacao_pfe", t: "PFE"});
 const NUMERICA = Object.fromEntries(COLS.map(c => [c.k, !!c.n]));
 const estado = {busca: "", ano: "", tipo: "", ordem: "processo", desc: false};
 const porNumero = Object.fromEntries(A.processos.map(p => [p.processo_numeros, p]));
@@ -175,11 +180,37 @@ function filtroDoc() {
 const sit = d => d.inacessivel_por ? "inacessível: " + d.inacessivel_por : d.situacao;
 const classeSit = d => d.inacessivel_por || d.situacao === "erro" ? "erro" : d.situacao === "baixado" ? "ok" : "aviso";
 
+// ---------- bloco Respostas: uma seção por pergunta, com a fonte e a divergência destacadas
+const rotulo = k => k.replace(/^p\d\d_/, "").replace(/_/g, " ");
+function valorResposta(k, v) {
+  if (k === "p19_intervalos_3anos" && v) {
+    let lista = [];
+    try { lista = JSON.parse(v); } catch (e) { return esc(v); }
+    if (!lista.length) return '<span class="fraco">nenhum</span>';
+    return `<table><thead><tr><th>De</th><th>Até</th><th class="n">Dias</th><th>Unidade</th><th>Servidor</th></tr></thead><tbody>`
+      + lista.map(i => `<tr><td class="d">${data(i.inicio, 1)}</td><td class="d">${data(i.fim, 1)}</td><td class="n">${num(i.dias)}</td>
+        <td>${esc(i.unidade)}</td><td>${esc(i.usuario)}</td></tr>`).join("") + "</tbody></table>";
+  }
+  if (/_fonte$/.test(k)) return v ? `<span class="pilula${v.startsWith("pendente") ? " aviso" : ""}">${esc(v)}</span>` : '<span class="fraco">sem fonte</span>';
+  if (/_diverge$/.test(k)) return v === "sim" ? '<span class="pilula erro">diverge</span>' : v === "não" ? '<span class="pilula ok">bate</span>' : '<span class="fraco">não comparado</span>';
+  if (v === "pendente: modelo") return '<span class="pilula aviso">pendente: modelo</span>';
+  return esc(v) || "&nbsp;";
+}
+function desenharRespostas() {
+  const r = atual.respostas;
+  if (!r) return '<div class="vazio">Este processo não está no respostas-*.csv.</div>';
+  return `<div class="bloco fraco">De ${esc(A.respostas)}. GAIJUL é o valor principal; "sei" é a contraprova da árvore e dos andamentos.</div>`
+    + A.perguntas.map(p => `<div class="bloco"><h3>${p.n} · ${esc(p.texto)}${p.colunas.some(c => /_diverge$/.test(c) && r[c] === "sim") ? ' <span class="pilula erro">diverge</span>' : ""}</h3>
+      <div class="grade">${p.colunas.map(c => `<div${c === "p19_intervalos_3anos" ? ' style="grid-column:1/-1"' : ""}><span>${esc(rotulo(c))}</span>${valorResposta(c, r[c])}</div>`).join("")}</div></div>`).join("");
+}
+
 function desenhar() {
   if (!atual) return;
+  $("aba-respostas").hidden = !atual.respostas;
+  if (aba === "respostas" && !atual.respostas) aba = "documentos";
   document.querySelectorAll(".abas button").forEach(b => b.classList.toggle("ativa", b.dataset.aba === aba));
   $("d-sit").style.display = aba === "documentos" ? "" : "none";
-  $("d-busca").style.display = $("d-conta").style.display = aba === "resumo" ? "none" : "";
+  $("d-busca").style.display = $("d-conta").style.display = aba === "resumo" || aba === "respostas" ? "none" : "";
   const termos = $("d-busca").value.toLowerCase().split(/\s+/).filter(Boolean);
   const bate = texto => termos.every(t => texto.toLowerCase().includes(t));
   if (aba === "documentos") {
@@ -203,6 +234,8 @@ function desenhar() {
       + ands.map(a => `<tr><td class="n">${a.ordem}</td><td class="d">${data(a.data_hora, 1)}</td><td>${esc(a.unidade)}</td>
         <td title="${esc(a.usuario_cpf)}">${esc(a.usuario_nome)}</td><td>${esc(a.descricao)}</td></tr>`).join("") + "</tbody></table>"
       + (ands.length ? "" : '<div class="vazio">Nenhum andamento com esse filtro.</div>');
+  } else if (aba === "respostas") {
+    $("d-corpo").innerHTML = desenharRespostas();
   } else {
     const simples = Object.entries(atual).filter(([, v]) => typeof v !== "object");
     const contagens = [["Formatos no SEI", "formatos"], ["Tipos de arquivo", "tipos_arquivo"], ["Situação", "situacoes"],
@@ -213,8 +246,8 @@ function desenhar() {
 }
 
 // ---------- ligações
-for (const p of A.processos) p._busca = [p.processo, p.processo_numeros, p.tipo_processo, p.unidade_ultimo_andamento, p.unidade_geradora_principal].join(" ").toLowerCase();
-$("caixa").textContent = A.caixa ? `caixa ${A.caixa} · gerado em ${data(A.gerado_em, 1)} · ${A.tabela}` : "processos.js não encontrado ao lado desta página";
+for (const p of A.processos) p._busca = [p.processo, p.processo_numeros, p.tipo_processo, p.unidade_ultimo_andamento, p.unidade_geradora_principal, p.p02_numero_ai].join(" ").toLowerCase();
+$("caixa").textContent = A.caixa ? `caixa ${A.caixa} · gerado em ${data(A.gerado_em, 1)} · ${A.tabela}${A.respostas ? " · " + A.respostas : ""}` :"processos.js não encontrado ao lado desta página";
 document.title = `Agamemnon · ${A.caixa}`;
 opcoes($("ano"), Object.keys(contar(A.processos, "ano")).sort().reverse());
 opcoes($("tipo"), Object.entries(contar(A.processos, "tipo_processo")).sort((a, b) => b[1] - a[1]).map(e => e[0]));

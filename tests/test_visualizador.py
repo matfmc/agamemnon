@@ -1,7 +1,7 @@
 """Página local dos processos. Dados fictícios."""
 import json
 
-from agamemnon import tabela, visualizador
+from agamemnon import respostas, tabela, visualizador
 from tests.test_tabela import HIST, MASCARA, NUMERO, arv, cat
 
 
@@ -25,3 +25,25 @@ def test_gera_pagina_resumo_e_um_arquivo_por_processo(tmp_path):
     um = (destino / "p" / f"{NUMERO}.js").read_text(encoding="utf-8")
     proc = json.loads(um.removeprefix("AGAMEMNON_PROCESSO(").rstrip().removesuffix(");"))
     assert proc["documentos"][0]["titulo"] == "Ofício </script> 12" and len(proc["andamentos"]) == 4
+    assert dados["respostas"] == "" and "respostas" not in proc   # sem respostas-*.csv, a página sai como antes
+
+
+def test_junta_as_respostas_quando_ha(tmp_path):
+    linha = tabela.linha(NUMERO, MASCARA, "Caixa Fictícia", [arv(0, "1000001", "Auto de Infração 12345-B (1000001)")], HIST, [])
+    arq = tmp_path / "tabela.csv"
+    tabela.gravar([linha], arq)
+    arq_resp = tmp_path / "respostas-2026-01-01-1000.csv"
+    respostas.gravar([respostas.responder({**linha, "documentos": linha["documentos"], "andamentos": linha["andamentos"]}, [])],
+                     arq_resp)
+    destino = tmp_path / "visualizador"
+
+    visualizador.gerar(visualizador.ler_tabela(arq), destino, "Caixa Fictícia", arq.name,
+                       resp=visualizador.ler_respostas(arq_resp), arquivo_respostas=arq_resp.name)
+
+    resumo = (destino / "processos.js").read_text(encoding="utf-8")
+    dados = json.loads(resumo.removeprefix("window.AGAMEMNON=").rstrip().removesuffix(";"))
+    assert dados["respostas"] == arq_resp.name and dados["perguntas"][0]["n"] == "01"
+    assert dados["processos"][0]["p02_numero_ai"] == "12345-B" and dados["processos"][0]["p01_e_auto"] == "sim"
+    um = (destino / "p" / f"{NUMERO}.js").read_text(encoding="utf-8")
+    proc = json.loads(um.removeprefix("AGAMEMNON_PROCESSO(").rstrip().removesuffix(");"))
+    assert proc["respostas"]["p02_fonte"] == "titulo" and proc["respostas"]["p08_fonte"] == "pendente: modelo"
