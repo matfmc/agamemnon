@@ -98,6 +98,29 @@ regra da Auto de Infração: só a pedido do Matheus.
 Na janela aparece a barra dos processos e, embaixo, uma linha por sessão com o documento que
 ela está baixando. O cartão do Corrin mostra o mesmo, mais documentos/s e MB/s.
 
+## Tabela de processos
+
+```powershell
+uv run python -m agamemnon.tabela "EI CT Itaituba"
+```
+
+Não vai ao SEI. Junta os CSVs mais recentes da caixa (lista, árvores, histórico e catálogo) em
+`tabela-processos-<data-hora>.csv`, com uma linha por processo. As colunas simples trazem
+identificação, tipo do processo, totais, datas do primeiro e do último documento e andamento,
+acesso, tamanho, páginas e OCR. O que num banco seria outra tabela vai em JSON na célula:
+
+| Coluna | JSON |
+|---|---|
+| `documentos` | Um objeto por documento: SEI, título, tipo, formato, data, unidade, assinaturas, situação, arquivo, páginas, OCR |
+| `andamentos` | Um objeto por andamento, do mais antigo para o mais novo, com CPF e nome do servidor |
+| `formatos`, `tipos_arquivo`, `situacoes`, `tipos_documento`, `unidades_geradoras` | Contagem de documentos por valor |
+
+A data de um documento é a do primeiro andamento que cita o número SEI dele: quando ele entrou
+no processo, e não a data escrita nele. O acesso vem do catálogo, e não da coluna `acesso` das
+árvores. Antes de gravar, o programa confere os totais com os CSVs de origem e para se não
+baterem. As células JSON passam do limite de 32 mil caracteres do Excel: leia com Python,
+DuckDB ou banco. Por repetir o histórico, a tabela tem dado pessoal e fica só na pasta de salvamento.
+
 ## Atualizar e ver o que mudou
 
 Para atualizar os processos de uma caixa noutro dia, na ordem:
@@ -169,6 +192,7 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `scripts/historicos-caixa.ps1` | Abre a janela `NAO FECHAR` e roda os históricos da caixa |
 | `agamemnon/documentos.py` | Baixa todos os documentos dos maiores processos e monta o catálogo |
 | `scripts/documentos-caixa.ps1` | Abre a aba `NAO FECHAR` e roda o download de documentos |
+| `agamemnon/tabela.py` | Junta tudo numa tabela de uma linha por processo, com documentos e andamentos em JSON |
 | `agamemnon/mudancas.py` | Compara uma coleta com a anterior e grava o relatório do que mudou |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
 | `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |
