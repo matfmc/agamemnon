@@ -135,6 +135,51 @@ o processo, com os documentos (e o link para o arquivo baixado e o texto), os an
 resumo. É só leitura, e tem os mesmos dados pessoais da tabela. Depois de gerar uma tabela
 nova, rode de novo para a página acompanhar.
 
+Se a caixa tiver `respostas-*.csv` (abaixo), a página lê o mais recente: a lista ganha as
+colunas "É auto?", "Nº do AI", "Julgamento 1ª", "Rel. circunst.", "Parado > 3 anos" e "PFE", e o
+processo ganha a aba "Respostas", uma seção por pergunta, com a fonte e a divergência destacadas.
+
+## Respostas do formulário sem modelo
+
+```powershell
+uv run python -m agamemnon.respostas "EI CT Itaituba"
+uv run python -m agamemnon.respostas "EI CT Itaituba" --gaijul 'C:\outro\autos.csv'
+```
+
+Não vai ao SEI nem usa modelo de linguagem. Cruza a tabela de processos mais recente da caixa
+com o CSV do GAIJUL (o banco de autos de infração) mais recente de `<pasta>\gaijul\` e grava,
+ao lado da tabela, `respostas-<data-hora>.csv` (`;`, aspas em tudo), uma linha por processo, na
+ordem da tabela. O CSV do GAIJUL baixado do sistema vai para `<pasta>\gaijul\` à mão (cópia).
+O cruzamento é pela coluna `processo` do GAIJUL reduzida a dígitos igual a `processo_numeros`.
+
+Cada pergunta tem colunas `pNN_...` e uma `pNN_fonte`: `gaijul`, `titulo` (número ou instância
+lidos no título), `tipo_documento` (presença do tipo na árvore), `arvore` (outro campo da
+árvore, como a unidade geradora), `andamentos`, `tipo_processo`, combinações com `+`,
+`pendente: modelo` ou vazio. Quando GAIJUL e SEI respondem a mesma coisa, o principal é o
+GAIJUL; o SEI vai em `pNN_sei_...` (contraprova) e `pNN_diverge` marca "sim" quando não batem.
+Sem linha no GAIJUL, o principal vem do SEI.
+
+| Pergunta | Como se responde |
+|---|---|
+| 1 É auto de infração? | Sim com evidência: linha no GAIJUL, documento "Auto de Infração", tipo do processo (auto ou apuração de infrações); diz quais de auto, relatório de fiscalização e anexos faltam. Sem evidência, o tipo pelo resumo fica para o modelo |
+| 2 Nº do auto | GAIJUL `numero_ai`-`serie`; contraprova no título do "Auto de Infração" (código alfanumérico do GAIJUL é procurado inteiro no título) |
+| 3, 4 Embargo e apreensão | GAIJUL (`embargo`/`termos_emb`, `apreensao`/`termos_apr`); contraprova: quantos "Termo de Embargo"/"Termo de Apreensão" há na árvore |
+| 5, 6, 7 Último documento | O de maior `ordem` entre os de tipo DOCUMENTO. Data: a da última assinatura nos andamentos ("Assinado Documento <SEI>"), porque o campo `assinaturas` não traz data; sem ela, a de entrada no processo, e a fonte diz qual |
+| 11, 12 Julgamentos | GAIJUL; contraprova: títulos "Decisão de Julgamento"/"Julgamento" com a instância (1ª ou 2ª), e para a 2ª também "Decisão de Recurso" e "Decisão da Presidência". Diverge quando um lado tem decisão e o outro não |
+| 13 Data da decisão | GAIJUL; contraprova: data de assinatura dessas decisões. Diverge quando passa de 30 dias |
+| 16, 18 Ciência e alegações finais | Só indícios, pelos tipos (AR, notificação, certidões, editais); `pNN_confirmacao` fica para o modelo |
+| 17 Relatório circunstanciado | Presença e quantidade pelo tipo |
+| 19 Histórico | Intervalos entre andamentos consecutivos: quantos passam de 3 anos (1.095 dias), o maior e, em JSON, cada um deles (início, fim, dias, unidade e servidor do andamento que encerrou) |
+| 20 Lavratura | GAIJUL `data_lavratura` |
+| 21 PFE | Título com PFE, documento gerado em unidade da PFE ou andamento nela; diz qual evidência. "Indício" quando só há andamento |
+| 8, 9, 10, 14, 15 | Pendentes para o modelo. 10, 14 e 15 levam o GAIJUL como apoio (`pNN_apoio_gaijul_...`) |
+
+Processo com mais de um auto no GAIJUL: cada coluna que vem do auto traz um valor por auto, na
+ordem de `p02_numero_ai`, separados por ` | ` (e `-` para vazio). Antes de gravar, o programa
+confere que há uma resposta por linha da tabela e para se não bater. No fim mostra, na janela e
+no painel, a cobertura: por pergunta, quantos processos têm resposta, por fonte, e quantas
+divergências. O arquivo tem nome de servidor (pergunta 19) e fica só na pasta de salvamento.
+
 ## Atualizar e ver o que mudou
 
 Para atualizar os processos de uma caixa noutro dia, na ordem:
@@ -185,6 +230,7 @@ dentro de repositório git é recusada. `--pasta` (ou `-Pasta` no script) respon
 |---|---|
 | `omnius\` | O que o Omnius baixa: banco, HTML bruto, documentos |
 | `agamemnon\` | O que o Agamemnon produz: listas das caixas, árvores exportadas, pacotes |
+| `gaijul\` | CSVs exportados do GAIJUL (autos de infração), lidos por `agamemnon.respostas` |
 
 A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` no `.env`).
 
@@ -207,7 +253,8 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `agamemnon/documentos.py` | Baixa todos os documentos dos maiores processos e monta o catálogo |
 | `scripts/documentos-caixa.ps1` | Abre a aba `NAO FECHAR` e roda o download de documentos |
 | `agamemnon/tabela.py` | Junta tudo numa tabela de uma linha por processo, com documentos e andamentos em JSON |
-| `agamemnon/visualizador.py` | Gera a página local da tabela: lista de processos e, ao clicar, documentos e andamentos |
+| `agamemnon/respostas.py` | Responde o formulário sem modelo, cruzando a tabela com o GAIJUL, e grava `respostas-*.csv` |
+| `agamemnon/visualizador.py` | Gera a página local da tabela: lista de processos e, ao clicar, documentos, andamentos e respostas |
 | `agamemnon/visualizador.html` | A página em si, sem dado nenhum; o gerador a copia para a pasta de salvamento |
 | `agamemnon/mudancas.py` | Compara uma coleta com a anterior e grava o relatório do que mudou |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
