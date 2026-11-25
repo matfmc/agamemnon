@@ -61,6 +61,74 @@ def test_lista_marca_a_divergencia():
     assert visualizador._na_lista(colunas, resp["2"]) == {"p02_numero_ai": "67890-B"}
 
 
+def _modelo_csv(arquivo, linhas):
+    """Um modelo-respostas-*.csv fictício no formato do lote (`;`, tudo entre aspas, BOM)."""
+    import csv
+    cols = ["processo", "processo_numeros", "ano", "rodada"] + [f"p{n}_{c}" for n, *_ in respostas.PERGUNTAS
+                                                                 for c in visualizador.CAMPOS_MODELO]
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    with arquivo.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, cols, delimiter=";", quoting=csv.QUOTE_ALL, restval="")
+        w.writeheader()
+        w.writerows(linhas)
+
+
+def test_acha_o_modelo_mais_recente_com_caixa_antes_de_piloto(tmp_path):
+    import os
+    assert visualizador.achar_modelo(tmp_path) is None
+    piloto = tmp_path / "modelo" / "piloto-2026-01-02-0000" / "modelo-respostas-piloto-2026-01-02-0000.csv"
+    caixa_velha = tmp_path / "modelo" / "caixa-2026-01-01-0000" / "modelo-respostas-caixa-2026-01-01-0000.csv"
+    caixa_nova = tmp_path / "modelo" / "caixa-2026-01-01-0900" / "modelo-respostas-caixa-2026-01-01-0900.csv"
+    for i, a in enumerate([caixa_velha, caixa_nova, piloto]):
+        _modelo_csv(a, [])
+        os.utime(a, (1_000_000 + i, 1_000_000 + i))   # o piloto é o mais novo, mas perde para a caixa
+    assert visualizador.achar_modelo(tmp_path) == caixa_nova
+    os.utime(caixa_velha, (2_000_000, 2_000_000))
+    assert visualizador.achar_modelo(tmp_path) == caixa_velha
+
+
+def test_junta_as_respostas_do_modelo(tmp_path):
+    linha = tabela.linha(NUMERO, MASCARA, "Caixa Fictícia", [arv(0, "1000001", "Auto de Infração 12345-B (1000001)")], HIST,
+                         [cat(0, "1000001", "Auto de Infração 12345-B (1000001)")])
+    outro = {**linha, "processo": "99999.000002/2026-00", "processo_numeros": "99999000002202600"}
+    arq = tmp_path / "tabela.csv"
+    tabela.gravar([linha, outro], arq)
+    arq_resp = tmp_path / "respostas-2026-01-01-1000.csv"
+    respostas.gravar([respostas.responder({**l, "documentos": l["documentos"], "andamentos": l["andamentos"]}, [])
+                      for l in (linha, outro)], arq_resp)
+    arq_mod = tmp_path / "modelo" / "caixa-2026-01-01-0000" / "modelo-respostas-caixa-2026-01-01-0000.csv"
+    _modelo_csv(arq_mod, [{"processo": "99999.000001/2026-00", "processo_numeros": NUMERO, "ano": "2026",
+                           "rodada": "caixa-2026-01-01-0000",
+                           "p02_valor": "12345-B", "p02_fonte": "leituras A e B", "p02_concorda_referencia": "sim",
+                           "p08_valor": "Notificação fictícia", "p08_sei": "01000001", "p08_evidencia": "trecho fictício",
+                           "p11_valor": "homologado", "p11_concorda_referencia": "não", "p11_revisao": "corrige_gaijul",
+                           "p11_motivo": "motivo fictício"}])
+    destino = tmp_path / "visualizador"
+
+    visualizador.gerar(visualizador.ler_tabela(arq), destino, "Caixa Fictícia", arq.name,
+                       resp=visualizador.ler_respostas(arq_resp), arquivo_respostas=arq_resp.name,
+                       modelo=visualizador.ler_modelo(arq_mod), arquivo_modelo="caixa-2026-01-01-0000/" + arq_mod.name)
+
+    resumo = (destino / "processos.js").read_text(encoding="utf-8")
+    dados = json.loads(resumo.removeprefix("window.AGAMEMNON=").rstrip().removesuffix(";"))
+    assert dados["modelo"].endswith(arq_mod.name)
+    lido, nao_lido = dados["processos"]
+    # a pergunta só do modelo (p08) entra na lista; o processo lido mostra o valor do modelo, com as marcas
+    assert "p08_assunto_ultimo_documento" in [c["k"] for c in dados["colunas_respostas"]]
+    assert lido["modelo"] == 1 and lido["p08_assunto_ultimo_documento"] == "Notificação fictícia"
+    assert lido["p11_decisao_1a"] == "homologado" and lido["p11_decisao_1a_nc"] == 1 and lido["p11_decisao_1a_cg"] == 1
+    assert lido["modelo_nc"] == 1 and lido["modelo_cg"] == 1 and "p02_numero_ai_nc" not in lido
+    # o que o modelo ainda não leu fica com a resposta sem modelo
+    assert "modelo" not in nao_lido and nao_lido["p02_numero_ai"] == "12345-B"
+    assert nao_lido["p08_assunto_ultimo_documento"] == ""   # sem modelo, p08 ainda não tem valor
+    um = (destino / "p" / f"{NUMERO}.js").read_text(encoding="utf-8")
+    proc = json.loads(um.removeprefix("AGAMEMNON_PROCESSO(").rstrip().removesuffix(");"))
+    assert proc["modelo"]["08"]["sei"] == "01000001" and proc["modelo"]["11"]["motivo"] == "motivo fictício"
+    assert "01" not in proc["modelo"] and proc["respostas"]["p02_fonte"] == "titulo"
+    dois = (destino / "p" / "99999000002202600.js").read_text(encoding="utf-8")
+    assert '"modelo"' not in dois
+
+
 def test_reloca_o_caminho_dos_documentos_para_a_pasta_atual(tmp_path):
     atual = tmp_path / "dados" / "omnius" / "documentos"
     velho = r"C:\Users\Fulano\Desktop\Agamemnon-dados\omnius\documentos\99999000001202600\001-1000001.pdf"

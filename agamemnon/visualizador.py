@@ -14,6 +14,12 @@ Se a caixa tiver um `respostas-*.csv` (de `agamemnon.respostas`), o mais recente
 cada pergunta já respondida vira uma coluna da lista, logo depois do processo, e o processo
 ganha a aba "Respostas".
 
+Se houver respostas do modelo (`modelo/<rodada>/modelo-respostas-*.csv`, de `agamemnon.lote`), a
+mais recente entra por cima: rodadas `caixa-*` antes de `piloto-*`, entre iguais a de arquivo mais
+novo. Na lista, o processo que o modelo já leu mostra o valor do modelo, marcado onde ele discorda
+da referência ou corrige o GAIJUL; o que ainda não foi lido mostra o valor sem modelo. Na aba
+Respostas vêm valor, evidência, referência e revisão do modelo, e embaixo a resposta sem modelo.
+
 Abre com dois cliques no `index.html`, sem servidor: por isso os dados vão em `.js`, que a
 página carrega do disco (um `fetch` de arquivo local o navegador recusa). É só leitura. Tem os
 mesmos dados pessoais da tabela e fica só na pasta de salvamento.
@@ -46,22 +52,52 @@ NA_LISTA = {"01": "É auto?", "02": "Nº do AI", "03": "Embargo", "04": "Apreens
             "21": "PFE"}
 
 
-def colunas_da_lista(resp: dict[str, dict]) -> list[dict]:
-    """Uma coluna por pergunta respondida, na ordem do formulário: a chave do valor principal,
-    o título curto e as colunas que dizem se GAIJUL e SEI divergem."""
+# Campos de cada pergunta no `modelo-respostas-*.csv` (prefixados por `pNN_`).
+CAMPOS_MODELO = ["valor", "detalhe", "fonte", "confianca", "sei", "evidencia", "referencia", "referencia_fonte",
+                 "concorda_referencia", "revisao", "motivo"]
+
+
+def colunas_da_lista(resp: dict[str, dict], modelo: dict[str, dict] | None = None) -> list[dict]:
+    """Uma coluna por pergunta respondida (sem modelo ou pelo modelo), na ordem do formulário: a
+    chave do valor principal, o título curto e as colunas que dizem se GAIJUL e SEI divergem."""
+    modelo = modelo or {}
     return [{"k": principal, "n": n, "t": NA_LISTA.get(n, texto), "texto": texto,
              "diverge": [c for c in cols if c.endswith("_diverge")]}
             for n, texto, principal, cols in respostas.PERGUNTAS
-            if any(l.get(principal) for l in resp.values())]
+            if any(l.get(principal) for l in resp.values()) or any(m.get(f"p{n}_valor") for m in modelo.values())]
 
 
-def _na_lista(colunas: list[dict], r: dict) -> dict:
-    """Os valores de um processo para a lista; `<chave>_dv` marca a divergência."""
+def _na_lista(colunas: list[dict], r: dict, m: dict | None = None) -> dict:
+    """Os valores de um processo para a lista. Sem modelo, `<chave>_dv` marca a divergência entre
+    GAIJUL e SEI. Com modelo, vale o valor do modelo; `<chave>_nc` marca onde ele não concorda com a
+    referência e `<chave>_cg` onde a revisão corrigiu o GAIJUL; `modelo_nc` e `modelo_cg` contam."""
     saida = {}
+    if m:
+        saida.update(modelo=1, modelo_nc=0, modelo_cg=0)
     for c in colunas:
+        if m:
+            p = f"p{c['n']}_"
+            saida[c["k"]] = m.get(p + "valor", "")
+            if m.get(p + "concorda_referencia") == "não":
+                saida[c["k"] + "_nc"] = 1
+                saida["modelo_nc"] += 1
+            if m.get(p + "revisao") == "corrige_gaijul":
+                saida[c["k"] + "_cg"] = 1
+                saida["modelo_cg"] += 1
+            continue
         saida[c["k"]] = r.get(c["k"], "")
         if any(r.get(d) == "sim" for d in c["diverge"]):
             saida[c["k"] + "_dv"] = 1
+    return saida
+
+
+def _do_modelo(m: dict) -> dict:
+    """As respostas do modelo de um processo, por pergunta, só com as que têm algo."""
+    saida = {}
+    for n, *_ in respostas.PERGUNTAS:
+        campos = {c: m.get(f"p{n}_{c}", "") for c in CAMPOS_MODELO}
+        if any(campos.values()):
+            saida[n] = campos
     return saida
 
 
@@ -93,11 +129,14 @@ def _js(chamada: str, dados, fecho: str) -> str:
 
 def gerar(linhas: list[dict], destino: Path, origem: str, tabela: str, ao_gravar=None,
           resp: dict[str, dict] | None = None, arquivo_respostas: str = "",
-          documentos: Path | None = None) -> Path:
+          documentos: Path | None = None, modelo: dict[str, dict] | None = None,
+          arquivo_modelo: str = "") -> Path:
     """Grava a página e os dados em `destino`. `linhas` são as da tabela, com o JSON já lido;
     `resp`, se houver, são as linhas do `respostas-*.csv` por processo (só dígitos);
+    `modelo`, se houver, as do `modelo-respostas-*.csv`, também por processo;
     `documentos`, se houver, é a pasta atual dos documentos baixados (ver `relocar`)."""
     resp = resp or {}
+    modelo = modelo or {}
     linhas = [_relocar_docs(l, documentos) for l in linhas]
     por_processo = destino / "p"
     por_processo.mkdir(parents=True, exist_ok=True)
@@ -105,20 +144,26 @@ def gerar(linhas: list[dict], destino: Path, origem: str, tabela: str, ao_gravar
     for i, l in enumerate(linhas, 1):
         nome = f"{l['processo_numeros']}.js"
         nomes.add(nome)
-        dados = {**l, "respostas": resp[l["processo_numeros"]]} if l["processo_numeros"] in resp else l
+        dados = dict(l)
+        if l["processo_numeros"] in resp:
+            dados["respostas"] = resp[l["processo_numeros"]]
+        if l["processo_numeros"] in modelo:
+            dados["modelo"] = _do_modelo(modelo[l["processo_numeros"]])
         (por_processo / nome).write_text(_js("AGAMEMNON_PROCESSO(", dados, ");"), encoding="utf-8")
         if ao_gravar:
             ao_gravar(i, l)
     for velho in por_processo.glob("*.js"):   # processo que saiu da caixa não fica para trás
         if velho.name not in nomes:
             velho.unlink()
-    colunas = colunas_da_lista(resp)
+    colunas = colunas_da_lista(resp, modelo)
     resumo = {"caixa": origem, "gerado_em": f"{datetime.now():%Y-%m-%d %H:%M}", "tabela": tabela,
               "respostas": arquivo_respostas if resp else "",
+              "modelo": arquivo_modelo if modelo else "",
               "colunas_respostas": [{"k": c["k"], "n": c["n"], "t": c["t"], "texto": c["texto"]} for c in colunas],
-              "perguntas": [{"n": n, "texto": t, "colunas": cols} for n, t, _, cols in respostas.PERGUNTAS] if resp else [],
+              "perguntas": [{"n": n, "texto": t, "colunas": cols} for n, t, _, cols in respostas.PERGUNTAS]
+              if resp or modelo else [],
               "processos": [{**{k: v for k, v in l.items() if k not in EM_JSON},
-                             **_na_lista(colunas, resp.get(l["processo_numeros"], {}))}
+                             **_na_lista(colunas, resp.get(l["processo_numeros"], {}), modelo.get(l["processo_numeros"]))}
                             for l in linhas]}
     (destino / "processos.js").write_text(_js("window.AGAMEMNON=", resumo, ";"), encoding="utf-8")
     shutil.copyfile(PAGINA, destino / "index.html")
@@ -133,6 +178,21 @@ def ler_tabela(arquivo: Path) -> list[dict]:
 
 def ler_respostas(arquivo: Path) -> dict[str, dict]:
     """As linhas do `respostas-*.csv` por processo (só dígitos)."""
+    with arquivo.open(encoding="utf-8-sig", newline="") as f:
+        return {l["processo_numeros"]: l for l in csv.DictReader(f, delimiter=";")}
+
+
+def achar_modelo(da_caixa: Path) -> Path | None:
+    """O `modelo-respostas-*.csv` a usar: rodadas da caixa inteira (`caixa-*`) antes dos pilotos;
+    entre iguais, o de arquivo mais novo (a rodada em andamento o regrava a cada bloco)."""
+    return max(da_caixa.glob("modelo/*/modelo-respostas-*.csv"),
+               key=lambda a: (a.parent.name.startswith("caixa-"), a.stat().st_mtime), default=None)
+
+
+def ler_modelo(arquivo: Path) -> dict[str, dict]:
+    """As linhas do `modelo-respostas-*.csv` por processo (só dígitos). Processo que o modelo
+    ainda não leu não está no arquivo."""
+    csv.field_size_limit(10 ** 9)
     with arquivo.open(encoding="utf-8-sig", newline="") as f:
         return {l["processo_numeros"]: l for l in csv.DictReader(f, delimiter=";")}
 
@@ -154,10 +214,18 @@ def rodar(origem: str, pasta: str | None = None, abrir: bool = False) -> int:
             diario.diga(f"respostas: {arq_resp.name}" + (" (mais velhas que a tabela: rode de novo agamemnon.respostas)"
                                                          if velha else ""), nivel="aviso" if velha else "info", etapa=0)
         else:
-            diario.diga("sem respostas-*.csv na caixa: a página sai sem o bloco Respostas", nivel="aviso", etapa=0)
+            diario.diga("sem respostas-*.csv na caixa: a página sai sem as respostas sem modelo", nivel="aviso", etapa=0)
+        arq_modelo = achar_modelo(da_caixa)
+        modelo = ler_modelo(arq_modelo) if arq_modelo else {}
+        if arq_modelo:
+            diario.diga(f"respostas do modelo: {arq_modelo.parent.name}/{arq_modelo.name} "
+                        f"({_milhar(len(modelo))} de {_milhar(len(linhas))} processos lidos)", etapa=0)
+        else:
+            diario.diga("sem modelo-respostas-*.csv na caixa: a página sai sem as respostas do modelo", etapa=0)
         pagina = gerar(linhas, destino, origem, arq.name, lambda i, l: diario.andamento(
             f"gravando {l['processo']}", etapa=1, feitos=i, total=len(linhas), sem_linha=bool(i % 200 and i != len(linhas))),
-            resp, arq_resp.name if arq_resp else "", config.OMNIUS_DADOS / "documentos")
+            resp, arq_resp.name if arq_resp else "", config.OMNIUS_DADOS / "documentos",
+            modelo, f"{arq_modelo.parent.name}/{arq_modelo.name}" if arq_modelo else "")
     except BaseException as e:
         diario.fim(f"interrompido: {type(e).__name__}", ok=False)
         raise

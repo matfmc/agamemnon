@@ -145,6 +145,18 @@ GAIJUL e SEI não batem; a coluna do processo fica parada ao rolar para o lado. 
 esperam o modelo só entram na lista quando tiverem resposta. O processo ganha a aba "Respostas",
 uma seção por pergunta, com a fonte e a divergência destacadas.
 
+Se houver respostas do modelo (`modelo\<rodada>\modelo-respostas-*.csv`, de `agamemnon.lote`,
+mais abaixo), a página também lê a mais recente: rodadas da caixa inteira (`caixa-*`) vêm antes
+dos pilotos (`piloto-*`) e, entre iguais, vale o arquivo mais novo. Na lista, o processo que o
+modelo já leu mostra o valor do modelo, com `≠ ref.` onde ele não concorda com a referência e
+`✎ GAIJUL` onde a revisão corrigiu o GAIJUL; o que ele ainda não leu mostra o valor sem modelo,
+em itálico apagado. Um filtro novo separa "com/sem resposta do modelo", "diverge da referência"
+e "GAIJUL corrigido". Na aba "Respostas", cada pergunta mostra o valor e o detalhe do modelo, a
+evidência (com o link para o documento citado, pelo número SEI), fonte, confiança, referência e
+sua origem, a decisão e o motivo da revisão; embaixo fica a resposta sem modelo. Como o lote
+regrava o CSV a cada bloco, basta rodar o visualizador de novo para a página pegar os blocos
+novos.
+
 ## Respostas do formulário sem modelo
 
 ```powershell
