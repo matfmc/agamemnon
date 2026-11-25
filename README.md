@@ -186,6 +186,40 @@ confere que há uma resposta por linha da tabela e para se não bater. No fim mo
 no painel, a cobertura: por pergunta, quantos processos têm resposta, por fonte, e quantas
 divergências. O arquivo tem nome de servidor (pergunta 19) e fica só na pasta de salvamento.
 
+## Respostas do formulário pelo modelo
+
+```powershell
+.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Piloto 20     # piloto
+.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Todos         # a caixa inteira
+.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Rodada <nome> # retoma
+```
+
+Não vai ao SEI. Responde as 21 perguntas do formulário em todos os processos com o modelo, pela
+Message Batches API (metade do preço, resposta em minutos ou horas), e usa as respostas sem
+modelo e o GAIJUL só como referência. O script lê a chave do 1Password (item `chave api Claude`)
+e o workspace (item `omnius`); nada é gravado. O andamento aparece no Corrin.
+
+1. **Pacote** (`agamemnon/pacotes.py`): índice dos documentos, andamentos e texto. Vão inteiros,
+   até 40 mil caracteres, os documentos que decidem as perguntas (auto, termos, relatórios,
+   decisões, pareceres, notificações, AR, certidões, editais, alegações, ofícios, recursos) e o
+   último documento; dos demais, trechos em volta de palavras-chave. Documento cancelado, sem
+   acesso, movido ou anexado não entra.
+2. **Leituras A e B** (Haiku 5.5), às cegas: A lê na ordem direta com esforço médio, B na ordem
+   inversa com esforço alto. Cada resposta traz valor, detalhe, SEI, trecho literal e confiança,
+   num schema fechado. As regras estão em `agente/leitura.md`.
+3. **Conferência** sem modelo: o SEI citado existe no processo e o trecho está no pacote.
+4. **Revisão** (Opus 5.5) do que A e B discordam, do que tem evidência que não confere ou
+   confiança baixa, e do que diverge da referência. Onde a referência é o GAIJUL, ou o cruzamento
+   já marcava divergência GAIJUL × SEI, a revisão é reforçada (esforço alto) e só corrige o GAIJUL
+   com evidência literal e conclusiva (`agente/revisao.md`).
+5. **Consolidação**: `modelo-respostas-<rodada>.csv` (por pergunta: valor, detalhe, fonte,
+   confiança, SEI, evidência, referência, se concorda com ela, decisão e motivo da revisão) e
+   `resumo.json` (concordância e custo).
+
+Tudo fica em `<pasta>\agamemnon\caixas\<caixa>\modelo\<rodada>\`, com os pacotes, o resultado
+bruto de cada lote e o `estado.json`. A rodada é retomável: lote enviado não é reenviado, e o
+que falhou vai num lote novo, até 3 vezes.
+
 ## Atualizar e ver o que mudou
 
 Para atualizar os processos de uma caixa noutro dia, na ordem:
@@ -260,6 +294,10 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `scripts/documentos-caixa.ps1` | Abre a aba `NAO FECHAR` e roda o download de documentos |
 | `agamemnon/tabela.py` | Junta tudo numa tabela de uma linha por processo, com documentos e andamentos em JSON |
 | `agamemnon/respostas.py` | Responde o formulário sem modelo, cruzando a tabela com o GAIJUL, e grava `respostas-*.csv` |
+| `agamemnon/pacotes.py` | Monta o pacote de texto de um processo para o modelo |
+| `agamemnon/lote.py` | Respostas pelo modelo em lote: leituras A e B, conferência, revisão e consolidação |
+| `agente/leitura.md`, `agente/revisao.md` | Regras e perguntas da leitura e da revisão |
+| `scripts/lote-caixa.ps1` | Lê a chave no 1Password e roda o lote |
 | `agamemnon/visualizador.py` | Gera a página local da tabela: lista de processos e, ao clicar, documentos, andamentos e respostas |
 | `agamemnon/visualizador.html` | A página em si, sem dado nenhum; o gerador a copia para a pasta de salvamento |
 | `agamemnon/mudancas.py` | Compara uma coleta com a anterior e grava o relatório do que mudou |
