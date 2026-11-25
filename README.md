@@ -286,6 +286,44 @@ confere que há uma resposta por linha da tabela e para se não bater. No fim mo
 no painel, a cobertura: por pergunta, quantos processos têm resposta, por fonte, e quantas
 divergências. O arquivo tem nome de servidor (pergunta 19) e fica só na pasta de salvamento.
 
+## Autuações de flora (Excel)
+
+```powershell
+uv run python -m agamemnon.flora "EI CT Itaituba"
+```
+
+Não vai ao SEI nem usa modelo. Grava `flora-autuacoes-<data-hora>.xlsx` ao lado da tabela, com
+uma linha por auto de infração do GAIJUL e o que já existe do processo (último documento,
+andamentos, julgamento, respostas do modelo). Precisa da tabela e das respostas sem modelo.
+
+| Aba | O que tem |
+|---|---|
+| Resumo | Totais dos recortes e dos indícios de incêndio, por artigo, ano de lavratura e UC |
+| Recorte geral | Autos com algum artigo de flora do Decreto 6.514/2008 (43 a 60) |
+| Recorte específico | Autos com algum dos artigos de `ESPECIFICO` (43, 49, 50, 51, 52, 58, 58-A, 58-B, 60) |
+| Incêndios | Autos e processos com indício de fogo, com o trecho e o SEI do documento |
+| A conferir | Processos de auto sem linha no GAIJUL, com o artigo lido no texto, e autos sem artigo |
+| Notas | Como cada coisa foi contada |
+
+O auto entra num recorte quando qualquer um dos seus artigos (1, 2 e os vigentes depois do
+julgamento) está nele. O indício de incêndio tem quatro níveis:
+
+1. artigo de fogo (58, 58-A, 58-B);
+2. fogo, incêndio ou queimada na descrição do auto no GAIJUL;
+3. as mesmas palavras no auto, no relatório de fiscalização ou nos termos, em frase que só
+   aquele processo tem;
+4. idem, em frase que aparece em outros processos.
+
+Não contam "arma de fogo", o fogo usado pela fiscalização para destruir bens apreendidos, nem a
+frase repetida em 12 processos ou mais (`PADRAO`): é contexto copiado de relatório em relatório.
+Os níveis 3 e 4 são indício para leitura humana, e não contagem fechada. A maioria dos autos é
+PDF só com imagem, sem OCR, então quem responde no texto é o relatório de fiscalização.
+
+O processo sem linha no GAIJUL fica fora dos totais: os artigos citados junto do Decreto 6.514
+são procurados no auto e no relatório de fiscalização e, sem nada neles, nos demais documentos
+(aí só o artigo citado mais de uma vez). A planilha tem nome de autuado e trechos de documentos
+e fica só na pasta de salvamento.
+
 ## Respostas do formulário pelo modelo
 
 ```powershell
@@ -404,6 +442,7 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `scripts/documentos-caixa.ps1` | Abre a aba `NAO FECHAR` e roda o download de documentos |
 | `agamemnon/tabela.py` | Junta tudo numa tabela de uma linha por processo, com documentos e andamentos em JSON |
 | `agamemnon/respostas.py` | Responde o formulário sem modelo, cruzando a tabela com o GAIJUL, e grava `respostas-*.csv` |
+| `agamemnon/flora.py` | Autuações de flora em Excel: recortes por artigo e indícios de incêndio, a partir do GAIJUL e do texto |
 | `agamemnon/pacotes.py` | Monta o pacote de texto de um processo para o modelo |
 | `agamemnon/lote.py` | Respostas pelo modelo em lote: leituras A e B, conferência, revisão e consolidação |
 | `agente/leitura.md`, `agente/revisao.md` | Regras e perguntas da leitura e da revisão |
