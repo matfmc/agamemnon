@@ -67,25 +67,83 @@ def colunas_da_lista(resp: dict[str, dict], modelo: dict[str, dict] | None = Non
             if any(l.get(principal) for l in resp.values()) or any(m.get(f"p{n}_valor") for m in modelo.values())]
 
 
+# Quanto vale cada nível de confiança na nota do processo (0 a 100). A resposta que discorda da
+# referência vale metade: pode estar certa (o GAIJUL erra), mas pede um olho humano.
+NIVEIS = ["ok", "media", "baixa", "grave"]
+PESO = {"ok": 1.0, "media": 0.6, "baixa": 0.25, "grave": 0.0}
+
+
+def nivel(m: dict, p: str) -> str:
+    """O nível de confiança de uma resposta do modelo: `grave` se a revisão ficou indeterminada,
+    `baixa` para confiança baixa ou sem evidência, `media` para média e `ok` para alta."""
+    if m.get(p + "revisao") == "indeterminado":
+        return "grave"
+    return {"alta": "ok", "media": "media"}.get(m.get(p + "confianca", ""), "baixa")
+
+
+def origem(fonte: str) -> str:
+    """De onde veio a resposta do modelo: consenso das leituras A e B, revisão (Sonnet ou Opus)
+    ou uma leitura só."""
+    if fonte.startswith("leituras A e B"):
+        return "ab"
+    if "Opus" in fonte:
+        return "opus"
+    if "Sonnet" in fonte:
+        return "sonnet"
+    return "uma"
+
+
+def _resumo_modelo(m: dict) -> dict:
+    """Os sinais do processo inteiro, sobre todas as perguntas que o modelo respondeu: a nota de
+    confiabilidade, quantas há em cada nível e as contagens que os filtros usam."""
+    respondidas = [f"p{n}_" for n, *_ in respostas.PERGUNTAS if m.get(f"p{n}_valor") or m.get(f"p{n}_confianca")]
+    conta = dict.fromkeys(NIVEIS, 0)
+    pontos = 0.0
+    saida = {"modelo": 1, "modelo_nc": 0, "modelo_cg": 0, "m_rev": 0, "m_ind": 0, "m_baixa": 0, "m_nc_gaijul": 0,
+             "m_nc_cruz": 0}
+    for p in respondidas:
+        nv = nivel(m, p)
+        conta[nv] += 1
+        nc = m.get(p + "concorda_referencia") == "não"
+        pontos += PESO[nv] * (0.5 if nc else 1)
+        saida["modelo_nc"] += nc
+        saida["m_nc_gaijul"] += nc and m.get(p + "referencia_fonte") == "GAIJUL"
+        saida["m_nc_cruz"] += nc and m.get(p + "referencia_fonte") == "cruzamento"
+        saida["modelo_cg"] += m.get(p + "revisao") == "corrige_gaijul"
+        saida["m_rev"] += origem(m.get(p + "fonte", "")) in ("sonnet", "opus")
+        saida["m_ind"] += nv == "grave"
+        saida["m_baixa"] += nv in ("baixa", "grave")
+    saida["conf"] = round(100 * pontos / len(respondidas)) if respondidas else ""
+    saida["conf_n"] = [conta[n] for n in NIVEIS]
+    return saida
+
+
 def _na_lista(colunas: list[dict], r: dict, m: dict | None = None) -> dict:
     """Os valores de um processo para a lista. Sem modelo, `<chave>_dv` marca a divergência entre
-    GAIJUL e SEI. Com modelo, vale o valor do modelo; `<chave>_nc` marca onde ele não concorda com a
-    referência e `<chave>_cg` onde a revisão corrigiu o GAIJUL; `modelo_nc` e `modelo_cg` contam."""
-    saida = {}
-    if m:
-        saida.update(modelo=1, modelo_nc=0, modelo_cg=0)
+    GAIJUL e SEI e `<chave>_f` diz de onde veio o valor. Com modelo, vale o valor do modelo;
+    `<chave>_nc` marca onde ele não concorda com a referência, `<chave>_cg` onde a revisão corrigiu
+    o GAIJUL, `<chave>_nv` o nível de confiança, `<chave>_o` a origem e `<chave>_se` a falta de
+    evidência; o processo ganha os sinais de `_resumo_modelo`."""
+    saida = _resumo_modelo(m) if m else {}
     for c in colunas:
         if m:
             p = f"p{c['n']}_"
-            saida[c["k"]] = m.get(p + "valor", "")
+            k = c["k"]
+            saida[k] = m.get(p + "valor", "")
+            if not (saida[k] or m.get(p + "confianca")):
+                continue
+            saida[k + "_nv"] = nivel(m, p)
+            saida[k + "_o"] = origem(m.get(p + "fonte", ""))
             if m.get(p + "concorda_referencia") == "não":
-                saida[c["k"] + "_nc"] = 1
-                saida["modelo_nc"] += 1
+                saida[k + "_nc"] = 1
             if m.get(p + "revisao") == "corrige_gaijul":
-                saida[c["k"] + "_cg"] = 1
-                saida["modelo_cg"] += 1
+                saida[k + "_cg"] = 1
+            if not m.get(p + "evidencia"):
+                saida[k + "_se"] = 1
             continue
         saida[c["k"]] = r.get(c["k"], "")
+        if r.get(f"p{c['n']}_fonte"):
+            saida[c["k"] + "_f"] = r[f"p{c['n']}_fonte"]
         if any(r.get(d) == "sim" for d in c["diverge"]):
             saida[c["k"] + "_dv"] = 1
     return saida
@@ -160,7 +218,7 @@ def gerar(linhas: list[dict], destino: Path, origem: str, tabela: str, ao_gravar
               "respostas": arquivo_respostas if resp else "",
               "modelo": arquivo_modelo if modelo else "",
               "colunas_respostas": [{"k": c["k"], "n": c["n"], "t": c["t"], "texto": c["texto"]} for c in colunas],
-              "perguntas": [{"n": n, "texto": t, "colunas": cols} for n, t, _, cols in respostas.PERGUNTAS]
+              "perguntas": [{"n": n, "texto": t, "k": k, "colunas": cols} for n, t, k, cols in respostas.PERGUNTAS]
               if resp or modelo else [],
               "processos": [{**{k: v for k, v in l.items() if k not in EM_JSON},
                              **_na_lista(colunas, resp.get(l["processo_numeros"], {}), modelo.get(l["processo_numeros"]))}

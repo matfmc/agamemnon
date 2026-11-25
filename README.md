@@ -157,6 +157,26 @@ sua origem, a decisão e o motivo da revisão; embaixo fica a resposta sem model
 regrava o CSV a cada bloco, basta rodar o visualizador de novo para a página pegar os blocos
 novos.
 
+Sinais de confiabilidade (o botão "Legenda" no cabeçalho explica todos):
+
+- **Fundo da célula:** confiança do modelo. Sem cor quando é alta, amarelo para média, laranja
+  para baixa ou sem evidência, vermelho quando a revisão ficou indeterminada.
+- **Bolinha antes do valor:** de onde veio a resposta. Verde é o consenso das leituras A e B,
+  azul a revisão (Sonnet), roxo a revisão reforçada (Opus), e um círculo vazio indica uma
+  leitura só.
+- **Marcas:** `∅` para sem evidência e `?` para indeterminada. Sem modelo, um selo pequeno diz
+  de onde veio o valor (GAIJUL, título, árvore, andamentos).
+- **Coluna "Confiab.":** nota de 0 a 100 do processo, com uma barra da proporção de respostas
+  por nível. É a média com pesos 1 · 0,6 · 0,25 · 0, e a resposta que discorda da referência
+  vale metade. Dá para ordenar por ela e começar pelos processos mais duvidosos. Vazio
+  vai sempre para o fim da ordenação.
+- **Filtros:** também "diverge do GAIJUL", "diverge do cruzamento", "baixa confiança ou sem
+  evidência", "revisão indeterminada" e "decidido por revisão".
+- **Aba Respostas:** uma faixa no topo conta as perguntas por sinal, e clicar filtra as
+  perguntas. Cada pergunta tem a borda da cor do pior sinal e selos de origem, confiança,
+  referência (GAIJUL ou cruzamento), evidência e SEI citado achado ou não entre os documentos.
+  O valor do modelo e o sem modelo ficam lado a lado, destacados quando diferem.
+
 ## Respostas do formulário sem modelo
 
 ```powershell

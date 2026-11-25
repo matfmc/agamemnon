@@ -6,10 +6,15 @@
 <title>Agamemnon · processos</title>
 <style>
 :root { --fundo:#f6f5f1; --papel:#fff; --tinta:#1d1f23; --fraco:#6b7078; --linha:#e2e0d9; --marca:#8a5a12; --marca-fundo:#f4e9d4;
-        --ok:#1f7a45; --aviso:#a66a00; --erro:#b3261e; --sel:#fbf3e1; }
+        --ok:#1f7a45; --aviso:#a66a00; --erro:#b3261e; --sel:#fbf3e1;
+        /* sinais do modelo: fundo pelo nível de confiança, bolinha pela origem, barra da nota */
+        --nv-media:#fff3c4; --nv-baixa:#ffe1c4; --nv-grave:#ffd3cf;
+        --b-media:#d9a900; --b-baixa:#e07a00; --o-ab:#1f7a45; --o-sonnet:#2a6fdb; --o-opus:#8a3fd1; --o-uma:#8a9099; }
 @media (prefers-color-scheme: dark) {
   :root { --fundo:#15171a; --papel:#1d2024; --tinta:#e8e6e1; --fraco:#9aa0a8; --linha:#30343a; --marca:#e0b060; --marca-fundo:#3a2f1a;
-          --ok:#6fcf97; --aviso:#f0b955; --erro:#f28b82; --sel:#2a2619; }
+          --ok:#6fcf97; --aviso:#f0b955; --erro:#f28b82; --sel:#2a2619;
+          --nv-media:#3a3216; --nv-baixa:#45301b; --nv-grave:#4d2422;
+          --b-media:#e6c04a; --b-baixa:#f09a3e; --o-ab:#6fcf97; --o-sonnet:#7fb0ff; --o-opus:#c79bff; --o-uma:#7a808a; }
 }
 * { box-sizing:border-box; }
 html, body { height:100%; }
@@ -32,7 +37,7 @@ td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:no
 td.d { white-space:nowrap; font-variant-numeric:tabular-nums; }
 td.mono { font-family:Consolas, monospace; white-space:nowrap; }
 td.resp { white-space:nowrap; }
-td.resp > span:first-child { display:inline-block; max-width:230px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+td.resp > span.v { display:inline-block; max-width:230px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
 /* a coluna do processo fica parada enquanto a lista rola para o lado */
 #lista th:first-child, #lista td:first-child { position:sticky; left:0; box-shadow:1px 0 0 var(--linha); }
 #lista th:first-child { z-index:2; }
@@ -69,8 +74,52 @@ td.resp > span:first-child { display:inline-block; max-width:230px; overflow:hid
 a { color:var(--marca); }
 .vazio { padding:30px; text-align:center; color:var(--fraco); }
 /* valor sem modelo numa página que já tem modelo: mais apagado, para não confundir com o do modelo */
-td.sem-modelo > span:first-child { color:var(--fraco); font-style:italic; }
+td.sem-modelo > span.v { color:var(--fraco); font-style:italic; }
 .pilula.cg { background:var(--erro); color:var(--papel); }
+#lista td.nv-media { background:var(--nv-media); }
+#lista td.nv-baixa { background:var(--nv-baixa); }
+#lista td.nv-grave { background:var(--nv-grave); }
+.o { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; vertical-align:middle; flex:none; }
+.o.ab { background:var(--o-ab); } .o.sonnet { background:var(--o-sonnet); } .o.opus { background:var(--o-opus); }
+.o.uma { border:1.5px solid var(--o-uma); }
+.selo { display:inline-block; font-size:10px; line-height:14px; padding:0 4px; margin-left:4px; border:1px solid var(--linha); border-radius:4px; color:var(--fraco); font-style:normal; vertical-align:middle; }
+.marca-se { color:var(--b-baixa); font-weight:700; margin-left:3px; }
+.marca-ind { color:var(--erro); font-weight:700; margin-left:3px; }
+.barra { display:inline-flex; width:64px; height:8px; border-radius:4px; overflow:hidden; vertical-align:middle; margin-right:6px; background:var(--linha); }
+.barra i { display:block; height:100%; }
+.barra .ok { background:var(--ok); } .barra .media { background:var(--b-media); } .barra .baixa { background:var(--b-baixa); } .barra .grave { background:var(--erro); }
+td.conf { white-space:nowrap; font-variant-numeric:tabular-nums; }
+td.conf b { display:inline-block; min-width:24px; text-align:right; }
+#legenda { position:relative; }
+#legenda summary { cursor:pointer; color:var(--marca); list-style:none; padding:5px 8px; border:1px solid var(--linha); border-radius:6px; }
+#legenda[open] summary { border-color:var(--marca); }
+#legenda .caixa-leg { position:absolute; top:34px; right:0; z-index:10; width:min(560px, 92vw); background:var(--papel); border:1px solid var(--linha);
+  border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.18); padding:10px 14px; display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; }
+#legenda .caixa-leg h4 { grid-column:1/-1; margin:6px 0 0; font-size:12px; color:var(--fraco); text-transform:uppercase; letter-spacing:.04em; }
+#legenda .amostra { display:inline-block; width:14px; height:12px; border:1px solid var(--linha); border-radius:3px; vertical-align:middle; margin-right:5px; }
+/* aba Respostas: faixa de contagens, borda pelo pior sinal, selos e comparação lado a lado */
+.faixa { display:flex; gap:6px; flex-wrap:wrap; padding:10px 16px; background:var(--papel); border-bottom:1px solid var(--linha); position:sticky; top:0; z-index:2; }
+.faixa button { padding:3px 9px; border-radius:12px; font-size:12px; }
+.faixa button.ativo { border-color:var(--marca); background:var(--marca-fundo); color:var(--marca); font-weight:600; }
+.bloco.q { border-left:4px solid transparent; margin:8px 12px; background:var(--papel); border-radius:6px; box-shadow:0 0 0 1px var(--linha); }
+.bloco.q.nv-ok { border-left-color:var(--ok); } .bloco.q.nv-media { border-left-color:var(--b-media); }
+.bloco.q.nv-baixa { border-left-color:var(--b-baixa); } .bloco.q.nv-grave, .bloco.q.diverge { border-left-color:var(--erro); }
+.bloco.q.sem { border-left-color:var(--linha); }
+.selos { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 6px; }
+.selos .pilula { margin:0; }
+.pilula.o-ab { color:var(--o-ab); background:transparent; border:1px solid var(--o-ab); }
+.pilula.o-sonnet { color:var(--o-sonnet); background:transparent; border:1px solid var(--o-sonnet); }
+.pilula.o-opus { color:var(--o-opus); background:transparent; border:1px solid var(--o-opus); }
+.pilula.o-uma { color:var(--fraco); background:transparent; border:1px dashed var(--o-uma); }
+.pilula.nv-ok { background:transparent; color:var(--ok); border:1px solid var(--ok); }
+.pilula.nv-media { background:var(--nv-media); color:var(--tinta); }
+.pilula.nv-baixa { background:var(--nv-baixa); color:var(--tinta); }
+.pilula.nv-grave { background:var(--nv-grave); color:var(--erro); font-weight:600; }
+.lado { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0; }
+.lado > div { padding:6px 10px; border:1px solid var(--linha); border-radius:6px; }
+.lado > div > span { display:block; color:var(--fraco); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+.lado.difere > div { border-color:var(--aviso); }
+.lado.difere > div:first-child > span::after { content:" · difere da resposta sem modelo"; color:var(--aviso); text-transform:none; letter-spacing:0; }
 .modelo-valor { font-size:14px; font-weight:600; }
 .modelo-valor small { display:block; font-weight:400; color:var(--fraco); font-size:13px; }
 blockquote { margin:4px 0; padding:4px 10px; border-left:3px solid var(--marca); background:var(--papel); white-space:pre-wrap; }
@@ -85,6 +134,21 @@ blockquote { margin:4px 0; padding:4px 10px; border-left:3px solid var(--marca);
   <select id="tipo"><option value="">Todos os tipos</option></select>
   <select id="modelo" hidden><option value="">Com ou sem modelo</option></select>
   <button id="limpar">Limpar</button>
+  <details id="legenda" hidden><summary>Legenda</summary><div class="caixa-leg">
+    <h4>Fundo da célula: confiança do modelo</h4>
+    <span><i class="amostra"></i>alta</span><span><i class="amostra" style="background:var(--nv-media)"></i>média</span>
+    <span><i class="amostra" style="background:var(--nv-baixa)"></i>baixa ou sem evidência</span><span><i class="amostra" style="background:var(--nv-grave)"></i>revisão indeterminada</span>
+    <h4>Bolinha: de onde veio a resposta</h4>
+    <span><i class="o ab"></i>leituras A e B concordam</span><span><i class="o sonnet"></i>decidida pela revisão (Sonnet)</span>
+    <span><i class="o opus"></i>decidida pela revisão reforçada (Opus)</span><span><i class="o uma"></i>uma leitura só</span>
+    <h4>Marcas</h4>
+    <span><span class="pilula aviso">≠ ref.</span> modelo não concorda com a referência</span><span><span class="pilula cg">✎ GAIJUL</span> revisão corrigiu o GAIJUL</span>
+    <span><span class="marca-se">∅</span> sem trecho de evidência</span><span><span class="marca-ind">?</span> revisão indeterminada</span>
+    <span><span class="pilula erro">≠</span> sem modelo: GAIJUL e SEI não batem</span><span><i class="selo">GAIJUL</i> sem modelo (itálico): fonte do valor</span>
+    <h4>Confiab.: nota de 0 a 100 do processo</h4>
+    <span style="grid-column:1/-1"><span class="barra"><i class="ok" style="width:55%"></i><i class="media" style="width:25%"></i><i class="baixa" style="width:12%"></i><i class="grave" style="width:8%"></i></span>
+      proporção de respostas alta · média · baixa · indeterminada. Média ponderada (1 · 0,6 · 0,25 · 0); a resposta que discorda da referência vale metade.</span>
+  </div></details>
   <span class="conta" id="conta"></span>
 </header>
 <div class="rolo"><table id="lista"><thead><tr></tr></thead><tbody></tbody></table></div>
@@ -117,8 +181,10 @@ const arquivo = c => "file:///" + encodeURI(String(c).replace(/\\/g, "/")).repla
 // Uma coluna por pergunta já respondida (do respostas-*.csv), logo depois do processo.
 const RESP = (A.colunas_respostas || []).map(c => ({k: c.k, t: `${Number(c.n)} · ${c.t}`, dica: c.texto, r: 1,
   n: c.k === "p19_qtd_intervalos_3anos" ? 1 : 0}));
+const CONF = A.modelo ? [{k: "conf", t: "Confiab.", n: 1, conf: 1,
+  dica: "Nota de 0 a 100 das respostas do modelo neste processo (veja a Legenda). Vazia: o modelo ainda não leu."}] : [];
 const COLS = [
-  {k: "processo", t: "Processo", c: "mono"}, ...RESP, {k: "ano", t: "Ano", n: 1, cru: 1}, {k: "tipo_processo", t: "Tipo do processo"},
+  {k: "processo", t: "Processo", c: "mono"}, ...CONF, ...RESP, {k: "ano", t: "Ano", n: 1, cru: 1}, {k: "tipo_processo", t: "Tipo do processo"},
   {k: "qtd_documentos", t: "Docs", n: 1}, {k: "data_primeiro_documento", t: "1º documento", d: 1},
   {k: "data_ultimo_documento", t: "Último documento", d: 1}, {k: "inacessiveis", t: "Inacessíveis", n: 1},
   {k: "pdf_para_ocr", t: "PDF p/ OCR", n: 1}, {k: "paginas_pdf", t: "Páginas", n: 1}, {k: "tamanho_mb", t: "MB", n: 1},
@@ -126,7 +192,21 @@ const COLS = [
   {k: "dias_sem_andamento", t: "Dias parado", n: 1}, {k: "unidade_ultimo_andamento", t: "Unidade do último andamento"}];
 const NUMERICA = Object.fromEntries(COLS.map(c => [c.k, !!c.n]));
 const estado = {busca: "", ano: "", tipo: "", modelo: "", ordem: "processo", desc: false};
-const FILTRO_MODELO = {com: p => p.modelo, sem: p => !p.modelo, nc: p => p.modelo_nc > 0, cg: p => p.modelo_cg > 0};
+const FILTRO_MODELO = {com: p => p.modelo, sem: p => !p.modelo, nc: p => p.modelo_nc > 0, cg: p => p.modelo_cg > 0,
+  baixa: p => p.m_baixa > 0, rev: p => p.m_rev > 0, ind: p => p.m_ind > 0, ncg: p => p.m_nc_gaijul > 0, ncc: p => p.m_nc_cruz > 0};
+const ROTULO_FILTRO = [["com", "Com resposta do modelo"], ["sem", "Sem resposta do modelo"], ["nc", "Diverge da referência"],
+  ["ncg", "… diverge do GAIJUL"], ["ncc", "… diverge do cruzamento"], ["cg", "GAIJUL corrigido"],
+  ["baixa", "Baixa confiança ou sem evidência"], ["ind", "Revisão indeterminada"], ["rev", "Decidido por revisão"]];
+const NIVEL = {ok: "confiança alta", media: "confiança média", baixa: "confiança baixa ou sem evidência", grave: "revisão indeterminada"};
+const ORIGEM = {ab: "leituras A e B concordam", sonnet: "decidida pela revisão (Sonnet)", opus: "decidida pela revisão reforçada (Opus)", uma: "uma leitura só"};
+// fonte da resposta sem modelo, em poucas letras: "gaijul+tipo_processo" vira "GAIJUL+"
+const FONTE_CURTA = {gaijul: "GAIJUL", titulo: "título", arvore: "árvore", andamentos: "andam.", tipo_documento: "tipo doc.", tipo_processo: "tipo proc."};
+const fonteCurta = f => { if (!f || f.startsWith("pendente")) return ""; const partes = f.split("+"), a = partes[0].replace(/\s*\(.*$/, "");
+  return (FONTE_CURTA[a] || a) + (partes.length > 1 ? "+" : ""); };
+function barra(n) {
+  const t = n.reduce((s, x) => s + x, 0) || 1;
+  return `<span class="barra">${["ok", "media", "baixa", "grave"].map((c, i) => n[i] ? `<i class="${c}" style="width:${100 * n[i] / t}%"></i>` : "").join("")}</span>`;
+}
 const porNumero = Object.fromEntries(A.processos.map(p => [p.processo_numeros, p]));
 
 function opcoes(sel, valores) { for (const v of valores) sel.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`); }
@@ -140,12 +220,21 @@ function celula(c, p) {
     const dv = (p[c.k + "_dv"] ? ' <span class="pilula erro" title="GAIJUL e SEI não batem: veja a aba Respostas">≠</span>' : "")
       + (p[c.k + "_nc"] ? ' <span class="pilula aviso" title="O modelo não concorda com a referência: veja a aba Respostas">≠ ref.</span>' : "")
       + (p[c.k + "_cg"] ? ' <span class="pilula cg" title="A revisão corrigiu o GAIJUL: veja a aba Respostas">✎ GAIJUL</span>' : "");
+    const nv = p[c.k + "_nv"], o = p[c.k + "_o"], f = p[c.k + "_f"];
+    const marcas = dv + (p[c.k + "_se"] ? '<span class="marca-se" title="Sem trecho de evidência">∅</span>' : "")
+      + (nv === "grave" ? '<span class="marca-ind" title="Revisão indeterminada">?</span>' : "");
     const sm = A.modelo && !p.modelo ? " sem-modelo" : "";
-    const de = A.modelo ? (p.modelo ? "Do modelo. " : "Sem modelo (o modelo ainda não leu este processo). ") : "";
-    if (c.n) return `<td class="n${sm}" title="${de}">${Number(v) ? "<span>" + num(v) + "</span>" : '<span class="fraco">' + esc(v) + "</span>"}${dv}</td>`;
+    const de = p.modelo ? (nv ? `Do modelo · ${ORIGEM[o]} · ${NIVEL[nv]}${p[c.k + "_se"] ? " · sem evidência" : ""}${p[c.k + "_nc"] ? " · não concorda com a referência" : ""}. ` : "Do modelo: sem resposta. ")
+      : A.modelo ? `Sem modelo (o modelo ainda não leu este processo)${f ? " · fonte: " + f : ""}. ` : f ? `Fonte: ${f}. ` : "";
+    const cls = (nv && nv !== "ok" ? " nv-" + nv : "") + sm;
+    const bola = o ? `<i class="o ${o}"></i>` : "";
+    const selo = !p.modelo && fonteCurta(f) ? `<i class="selo">${esc(fonteCurta(f))}</i>` : "";
+    if (c.n) return `<td class="n${cls}" title="${esc(de)}">${bola}${Number(v) ? '<span class="v">' + num(v) + "</span>" : '<span class="v fraco">' + esc(v) + "</span>"}${selo}${marcas}</td>`;
     const txt = String(v ?? "").split(" | ").map(x => /^\d{4}-\d\d-\d\d/.test(x) ? data(x) : x).join(" | ");
-    return `<td class="resp${sm}" title="${esc(de + txt)}"><span>${esc(txt)}</span>${dv}</td>`;
+    return `<td class="resp${cls}" title="${esc(de + txt)}">${bola}<span class="v">${esc(txt)}</span>${selo}${marcas}</td>`;
   }
+  if (c.conf) return v === "" || v == null ? '<td class="conf"></td>'
+    : `<td class="conf" title="${(p.conf_n || []).map((x, i) => x + " " + ["alta", "média", "baixa", "indeterminada"][i]).join(" · ")}">${barra(p.conf_n || [])}<b>${v}</b></td>`;
   if (c.d) return `<td class="d">${data(v)}</td>`;
   if (c.n) return `<td class="n">${c.cru ? esc(v) : (Number(v) ? num(v) : '<span class="fraco">' + esc(v) + "</span>")}</td>`;
   return `<td class="${c.c || ""}">${esc(v)}</td>`;
@@ -156,7 +245,9 @@ function listar() {
   let linhas = A.processos.filter(p => (!estado.ano || p.ano === estado.ano) && (!estado.tipo || p.tipo_processo === estado.tipo)
     && (!estado.modelo || FILTRO_MODELO[estado.modelo](p)) && termos.every(t => p._busca.includes(t)));
   const k = estado.ordem, s = estado.desc ? -1 : 1;
-  linhas.sort((a, b) => s * (NUMERICA[k] ? (Number(a[k]) || 0) - (Number(b[k]) || 0) : String(a[k]).localeCompare(String(b[k]), "pt-BR")));
+  const vazio = v => v === "" || v == null;   // sem valor vai sempre para o fim, nos dois sentidos
+  linhas.sort((a, b) => vazio(a[k]) !== vazio(b[k]) ? (vazio(a[k]) ? 1 : -1)
+    : s * (NUMERICA[k] ? (Number(a[k]) || 0) - (Number(b[k]) || 0) : String(a[k]).localeCompare(String(b[k]), "pt-BR")));
   $("lista").tHead.rows[0].innerHTML = COLS.map(c =>
     `<th data-k="${c.k}" class="${c.n ? "n" : ""}"${c.dica ? ` title="${esc(c.dica)}"` : ""}>${c.t}${k === c.k ? (estado.desc ? " ▼" : " ▲") : ""}</th>`).join("");
   $("lista").tBodies[0].innerHTML = linhas.map(p =>
@@ -174,7 +265,7 @@ window.AGAMEMNON_PROCESSO = dados => { carregados[dados.processo_numeros] = dado
 function abrir(numero) {
   const p = porNumero[numero];
   if (!p) return;
-  aberto = numero; atual = carregados[numero] || null;
+  aberto = numero; atual = carregados[numero] || null; filtroResp = "";
   $("detalhe").classList.add("aberto");
   $("d-proc").textContent = p.processo;
   $("d-tipo").textContent = p.tipo_processo;
@@ -234,18 +325,57 @@ function documentoSei(sei) {
 }
 const REVISAO = {confirma_gaijul: "confirma o GAIJUL", corrige_gaijul: "corrige o GAIJUL", leitura_a: "fica com a leitura A",
                  leitura_b: "fica com a leitura B", outro: "outro valor", indeterminado: "indeterminado"};
-function blocoModelo(m) {
-  if (!m) return A.modelo ? '<div class="fraco">O modelo ainda não leu este processo (ou não respondeu esta pergunta).</div>' : "";
+// os sinais de uma pergunta: nível, origem e o que pede atenção (mesma regra do visualizador.py)
+const nivelDe = m => m.revisao === "indeterminado" ? "grave" : ({alta: "ok", media: "media"}[m.confianca] || "baixa");
+const origemDe = f => f.startsWith("leituras A e B") ? "ab" : f.includes("Opus") ? "opus" : f.includes("Sonnet") ? "sonnet" : "uma";
+const achado = sei => atual.documentos.some(x => semZero(x.sei) === semZero(sei));
+const igualSemModelo = (a, b) => { const n = v => String(v || "").trim().toLowerCase(); const ea = n(a), eb = n(b);
+  return /^\d{4}-\d\d-\d\d/.test(ea) && /^\d{4}-\d\d-\d\d/.test(eb) ? ea.slice(0, 10) === eb.slice(0, 10) : ea === eb; };
+// as etiquetas da faixa do topo, na ordem em que aparecem
+const ETIQUETAS = [["nc", "≠ referência"], ["cg", "✎ GAIJUL corrigido"], ["grave", "indeterminada"], ["baixa", "baixa ou sem evidência"],
+  ["media", "confiança média"], ["se", "∅ sem evidência"], ["semdoc", "SEI fora do processo"], ["rev", "decidida por revisão"],
+  ["uma", "uma leitura só"], ["difere", "difere da resposta sem modelo"], ["dv", "sem modelo: GAIJUL ≠ SEI"], ["semmod", "sem resposta do modelo"]];
+let filtroResp = "";
+
+function sinais(p, m, r) {
+  const t = new Set();
+  if (r && p.colunas.some(c => /_diverge$/.test(c) && r[c] === "sim")) t.add("dv");
+  if (!m) { t.add("semmod"); return t; }
+  const nv = nivelDe(m), o = origemDe(m.fonte || "");
+  t.add(nv);
+  if (m.concorda_referencia === "não") t.add("nc");
+  if (m.revisao === "corrige_gaijul") t.add("cg");
+  if (!m.evidencia) t.add("se");
+  if (m.sei && m.sei.split(" | ").filter(Boolean).some(s => !achado(s))) t.add("semdoc");
+  if (o === "sonnet" || o === "opus") t.add("rev");
+  if (o === "uma") t.add("uma");
+  const sm = r && r[p.k];
+  if (sm && !String(sm).startsWith("pendente") && m.valor && !igualSemModelo(m.valor, sm)) t.add("difere");
+  return t;
+}
+
+function blocoModelo(p, m, r, t) {
+  const sm = r ? r[p.k] : "", smFonte = r ? r[`p${p.n}_fonte`] : "";
+  const ladoSemModelo = `<div><span>sem modelo${smFonte ? " · " + esc(smFonte) : ""}</span>${sm ? valorResposta(p.k, sm) : '<span class="fraco">sem resposta</span>'}</div>`;
+  if (!m) return `<div class="lado"><div><span>modelo</span><span class="fraco">${A.modelo ? "O modelo ainda não leu este processo (ou não respondeu esta pergunta)." : "Sem rodada do modelo."}</span></div>${ladoSemModelo}</div>`;
+  const nv = nivelDe(m), o = origemDe(m.fonte || "");
   const val = /^\d{4}-\d\d-\d\d/.test(m.valor) ? data(m.valor) : m.valor;
   const conc = m.concorda_referencia === "não" ? '<span class="pilula aviso">não concorda</span>'
     : m.concorda_referencia === "sim" ? '<span class="pilula ok">concorda</span>' : '<span class="fraco">sem comparação</span>';
-  const rev = m.revisao ? `<span class="pilula${m.revisao === "corrige_gaijul" ? " cg" : ""}">${esc(REVISAO[m.revisao] || m.revisao)}</span>` : '<span class="fraco">sem revisão</span>';
+  const rev = m.revisao ? `<span class="pilula${m.revisao === "corrige_gaijul" ? " cg" : m.revisao === "indeterminado" ? " nv-grave" : ""}">${esc(REVISAO[m.revisao] || m.revisao)}</span>` : '<span class="fraco">sem revisão</span>';
   const seis = m.sei ? m.sei.split(" | ").filter(Boolean).map(documentoSei).join("<br>") : '<span class="fraco">nenhum</span>';
-  return `<div class="modelo-valor">${esc(val) || '<span class="fraco">vazio</span>'}${m.detalhe ? `<small>${esc(m.detalhe)}</small>` : ""}</div>
+  const ref = m.referencia_fonte ? `<span class="pilula" title="De onde veio a referência com que o modelo foi comparado">ref.: ${esc(m.referencia_fonte)}</span>`
+    : '<span class="pilula aviso" title="Não havia referência para comparar">sem referência</span>';
+  const selos = `<div class="selos">
+      <span class="pilula o-${o}" title="${esc(m.fonte)}"><i class="o ${o}"></i>${esc(ORIGEM[o])}</span>
+      <span class="pilula nv-${nv}" title="confiança: ${esc(m.confianca || "—")}">${esc(NIVEL[nv])}</span>${ref}
+      ${m.evidencia ? '<span class="pilula ok">✓ com evidência</span>' : '<span class="pilula nv-baixa">∅ sem evidência</span>'}
+      ${!m.sei ? '<span class="pilula aviso">sem SEI citado</span>' : t.has("semdoc") ? '<span class="pilula nv-grave">SEI citado fora do processo</span>' : '<span class="pilula ok">✓ SEI citado achado</span>'}</div>`;
+  return `${selos}<div class="lado${t.has("difere") ? " difere" : ""}">
+      <div><span>modelo</span><div class="modelo-valor">${esc(val) || '<span class="fraco">vazio</span>'}${m.detalhe ? `<small>${esc(m.detalhe)}</small>` : ""}</div></div>
+      ${ladoSemModelo}</div>
     ${m.evidencia ? `<blockquote>${esc(m.evidencia)}</blockquote>` : ""}
     <div class="grade">
-      <div><span>fonte</span>${m.fonte ? `<span class="pilula">${esc(m.fonte)}</span>` : '<span class="fraco">—</span>'}</div>
-      <div><span>confiança</span>${esc(m.confianca) || '<span class="fraco">—</span>'}</div>
       <div style="grid-column:span 2"><span>documento citado</span>${seis}</div>
       <div><span>referência${m.referencia_fonte ? " (" + esc(m.referencia_fonte) + ")" : ""}</span>${esc(m.referencia) || '<span class="fraco">sem referência</span>'}</div>
       <div><span>modelo e referência</span>${conc}</div>
@@ -257,16 +387,20 @@ function desenharRespostas() {
   const r = atual.respostas, mod = atual.modelo || {};
   if (!r && !atual.modelo) return '<div class="vazio">Este processo não tem resposta nem do modelo nem sem modelo.</div>';
   const fontes = [A.modelo && `modelo: ${esc(A.modelo)}`, A.respostas && `sem modelo: ${esc(A.respostas)}`].filter(Boolean).join(" · ");
-  return `<div class="bloco fraco">${fontes}. Sem modelo, GAIJUL é o valor principal e "sei" é a contraprova da árvore e dos andamentos.</div>`
-    + A.perguntas.map(p => {
-      const m = mod[p.n];
-      const marcas = (m && m.concorda_referencia === "não" ? ' <span class="pilula aviso">≠ referência</span>' : "")
-        + (m && m.revisao === "corrige_gaijul" ? ' <span class="pilula cg">✎ GAIJUL corrigido</span>' : "")
-        + (r && p.colunas.some(c => /_diverge$/.test(c) && r[c] === "sim") ? ' <span class="pilula erro">sem modelo: diverge</span>' : "");
-      const semModelo = r ? `<div class="grade">${p.colunas.map(c => `<div${c === "p19_intervalos_3anos" ? ' style="grid-column:1/-1"' : ""}><span>${esc(rotulo(c))}</span>${valorResposta(c, r[c])}</div>`).join("")}</div>`
+  const qs = A.perguntas.map(p => ({p, m: mod[p.n], t: sinais(p, mod[p.n], r)}));
+  const conta = Object.fromEntries(ETIQUETAS.map(([e]) => [e, qs.filter(q => q.t.has(e)).length]));
+  if (filtroResp && !conta[filtroResp]) filtroResp = "";
+  const faixa = `<div class="faixa"><button data-fr="" class="${filtroResp ? "" : "ativo"}">todas (${qs.length})</button>`
+    + ETIQUETAS.filter(([e]) => conta[e]).map(([e, t]) => `<button data-fr="${e}" class="${filtroResp === e ? "ativo" : ""}">${t} (${conta[e]})</button>`).join("") + "</div>";
+  return faixa + `<div class="bloco fraco">${fontes}. Sem modelo, GAIJUL é o valor principal e "sei" é a contraprova da árvore e dos andamentos.</div>`
+    + qs.filter(q => !filtroResp || q.t.has(filtroResp)).map(({p, m, t}) => {
+      const marcas = (t.has("nc") ? ' <span class="pilula aviso">≠ referência</span>' : "")
+        + (t.has("cg") ? ' <span class="pilula cg">✎ GAIJUL corrigido</span>' : "")
+        + (t.has("dv") ? ' <span class="pilula erro">sem modelo: diverge</span>' : "");
+      const borda = !m ? "sem" : "nv-" + nivelDe(m) + (t.has("nc") || t.has("cg") ? " diverge" : "");
+      const todas = r ? `<details${m ? "" : " open"}><summary class="sem-modelo-tit">todas as colunas sem modelo</summary><div class="grade">${p.colunas.map(c => `<div${c === "p19_intervalos_3anos" ? ' style="grid-column:1/-1"' : ""}><span>${esc(rotulo(c))}</span>${valorResposta(c, r[c])}</div>`).join("")}</div></details>`
         : '<div class="fraco">Este processo não está no respostas-*.csv.</div>';
-      return `<div class="bloco"><h3>${p.n} · ${esc(p.texto)}${marcas}</h3>${blocoModelo(m)}
-        ${A.modelo ? '<div class="sem-modelo-tit">sem modelo</div>' : ""}${semModelo}</div>`;
+      return `<div class="bloco q ${borda}"><h3>${p.n} · ${esc(p.texto)}${marcas}</h3>${blocoModelo(p, m, r, t)}${todas}</div>`;
     }).join("");
 }
 
@@ -317,10 +451,8 @@ for (const p of A.processos) p._busca = [p.processo, p.processo_numeros, p.tipo_
 $("caixa").textContent = A.caixa ? `caixa ${A.caixa} · gerado em ${data(A.gerado_em, 1)} · ${A.tabela}${A.respostas ? " · " + A.respostas : ""}${A.modelo ? " · " + A.modelo : ""}` :"processos.js não encontrado ao lado desta página";
 if (A.modelo) {
   const n = f => num(A.processos.filter(FILTRO_MODELO[f]).length);
-  $("modelo").insertAdjacentHTML("beforeend", `<option value="com">Com resposta do modelo (${n("com")})</option>
-    <option value="sem">Sem resposta do modelo (${n("sem")})</option><option value="nc">Diverge da referência (${n("nc")})</option>
-    <option value="cg">GAIJUL corrigido (${n("cg")})</option>`);
-  $("modelo").hidden = false;
+  $("modelo").insertAdjacentHTML("beforeend", ROTULO_FILTRO.map(([f, t]) => `<option value="${f}">${t} (${n(f)})</option>`).join(""));
+  $("modelo").hidden = $("legenda").hidden = false;
 }
 document.title = `Agamemnon · ${A.caixa}`;
 opcoes($("ano"), Object.keys(contar(A.processos, "ano")).sort().reverse());
@@ -338,6 +470,7 @@ $("fechar").onclick = fechar;
 document.onkeydown = e => { if (e.key === "Escape" && aberto) fechar(); };
 document.querySelector(".abas").onclick = e => { const a = e.target.dataset?.aba; if (a) { aba = a; $("d-busca").value = ""; desenhar(); } };
 $("d-busca").oninput = desenhar; $("d-sit").onchange = desenhar;
+$("d-corpo").onclick = e => { const b = e.target.closest("[data-fr]"); if (b) { filtroResp = b.dataset.fr; desenhar(); $("d-corpo").scrollTop = 0; } };
 listar();
 if (location.hash.length > 1) abrir(location.hash.slice(1));
 </script>

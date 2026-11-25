@@ -129,6 +129,29 @@ def test_junta_as_respostas_do_modelo(tmp_path):
     assert '"modelo"' not in dois
 
 
+def test_sinais_de_confianca_origem_e_nota():
+    m = {"p01_valor": "sim", "p01_confianca": "alta", "p01_fonte": "leituras A e B", "p01_evidencia": "trecho",
+         "p02_valor": "12345-B", "p02_confianca": "media", "p02_fonte": "revisão (Sonnet)", "p02_evidencia": "trecho",
+         "p02_concorda_referencia": "não", "p02_referencia_fonte": "GAIJUL", "p02_revisao": "corrige_gaijul",
+         "p03_valor": "não", "p03_confianca": "sem_evidencia", "p03_fonte": "leitura A",
+         "p04_valor": "não", "p04_confianca": "alta", "p04_fonte": "revisão reforçada (Opus)", "p04_evidencia": "trecho",
+         "p04_revisao": "indeterminado", "p04_concorda_referencia": "não", "p04_referencia_fonte": "cruzamento"}
+    assert [visualizador.nivel(m, f"p0{i}_") for i in range(1, 5)] == ["ok", "media", "baixa", "grave"]
+    assert [visualizador.origem(m[f"p0{i}_fonte"]) for i in range(1, 5)] == ["ab", "sonnet", "uma", "opus"]
+    # nota: (1 + 0,6 × 0,5 + 0,25 + 0 × 0,5) / 4 = 0,3875
+    r = visualizador._resumo_modelo(m)
+    assert r["conf"] == 39 and r["conf_n"] == [1, 1, 1, 1]
+    assert (r["modelo_nc"], r["modelo_cg"], r["m_rev"], r["m_ind"], r["m_baixa"]) == (2, 1, 2, 1, 2)
+    assert (r["m_nc_gaijul"], r["m_nc_cruz"]) == (1, 1)
+    colunas = visualizador.colunas_da_lista({}, {"1": m})
+    lista = visualizador._na_lista(colunas, {}, m)
+    assert lista["p02_numero_ai_nv"] == "media" and lista["p02_numero_ai_o"] == "sonnet" and lista["p02_numero_ai_cg"] == 1
+    assert lista["p03_embargo_se"] == 1 and "p01_e_auto_se" not in lista and lista["p04_apreensao_nv"] == "grave"
+    # sem modelo, a lista leva a fonte do valor
+    sem = visualizador._na_lista(colunas, {"p02_numero_ai": "12345-B", "p02_fonte": "gaijul"})
+    assert sem["p02_numero_ai_f"] == "gaijul" and "modelo" not in sem and "conf" not in sem
+
+
 def test_reloca_o_caminho_dos_documentos_para_a_pasta_atual(tmp_path):
     atual = tmp_path / "dados" / "omnius" / "documentos"
     velho = r"C:\Users\Fulano\Desktop\Agamemnon-dados\omnius\documentos\99999000001202600\001-1000001.pdf"
