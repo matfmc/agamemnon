@@ -126,16 +126,89 @@ td.conf b { display:inline-block; min-width:24px; text-align:right; }
 .modelo-valor small { display:block; font-weight:400; color:var(--fraco); font-size:13px; }
 blockquote { margin:4px 0; padding:4px 10px; border-left:3px solid var(--marca); background:var(--papel); white-space:pre-wrap; }
 .sem-modelo-tit { margin:10px 0 4px; font-size:12px; color:var(--fraco); text-transform:uppercase; letter-spacing:.04em; }
+
+/* ---------- lista: filtros, segmentadores, grupos, tabela cruzada, colunas, rodapé */
+header .ferramentas { display:flex; gap:6px; flex-wrap:wrap; }
+header button.ligado { border-color:var(--marca); color:var(--marca); background:var(--marca-fundo); }
+#busca { min-width:340px; }
+#chips { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:6px 16px; background:var(--papel); border-bottom:1px solid var(--linha); }
+#chips:empty { display:none; }
+.chip { display:inline-flex; align-items:center; gap:4px; padding:2px 4px 2px 9px; border-radius:12px; background:var(--marca-fundo); color:var(--marca); font-size:12px; max-width:420px; }
+.chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chip button { border:0; background:transparent; color:inherit; padding:0 5px; border-radius:10px; }
+.chip button:hover { background:var(--marca); color:var(--papel); }
+.chip.limpa { background:transparent; border:1px solid var(--linha); color:var(--fraco); padding-right:9px; cursor:pointer; }
+#meio { flex:1; display:flex; min-height:0; }
+#meio > .rolo { min-width:0; }
+#seg { width:270px; flex:none; overflow:auto; border-right:1px solid var(--linha); background:var(--papel); padding:8px 10px 20px; }
+#seg[hidden] { display:none; }
+#seg .addseg { width:100%; margin-bottom:6px; }
+.fatia { margin:10px 0 4px; }
+.fatia h4 { display:flex; align-items:center; gap:6px; margin:0 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--fraco); }
+.fatia h4 b { flex:1; font-weight:600; }
+.fatia h4 button { border:0; padding:0 4px; background:transparent; color:var(--fraco); font-size:11px; }
+.fatia h4 button:hover { color:var(--marca); }
+.si { position:relative; display:flex; width:100%; gap:6px; padding:2px 6px; margin:1px 0; border:1px solid transparent; border-radius:5px; background:transparent; text-align:left; overflow:hidden; }
+.si i { position:absolute; left:0; top:0; bottom:0; background:var(--marca-fundo); z-index:0; }
+.si .r, .si .q { position:relative; z-index:1; }
+.si .r { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.si .q { color:var(--fraco); font-variant-numeric:tabular-nums; }
+.si.sel { border-color:var(--marca); font-weight:600; }
+.si.apagado { opacity:.45; }
+.fatia .mais { border:0; background:transparent; color:var(--marca); padding:2px 6px; font-size:12px; }
+th .tit { pointer-events:none; }
+th .fcol { margin-left:4px; padding:0 4px; border:1px solid transparent; border-radius:4px; background:transparent; color:var(--fraco); font-size:11px; line-height:16px; }
+th .fcol:hover { border-color:var(--marca); color:var(--marca); }
+th .fcol.ativo { background:var(--marca); color:var(--papel); }
+th .ord { color:var(--marca); font-size:11px; margin-left:2px; }
+#lista tr.grupo td { background:var(--marca-fundo); color:var(--marca); cursor:pointer; padding:4px 10px; border-bottom:1px solid var(--linha); }
+#lista tr.grupo td .gt { position:sticky; left:10px; display:inline-block; white-space:nowrap; }
+#lista tr.grupo:hover td { filter:brightness(.97); }
+#rodape { padding:6px 16px; border-top:1px solid var(--linha); background:var(--papel); color:var(--fraco); display:flex; gap:16px; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+#rodape b { color:var(--tinta); font-weight:600; }
+#menu { position:fixed; z-index:20; width:300px; max-height:70vh; display:flex; flex-direction:column; background:var(--papel); border:1px solid var(--linha);
+  border-radius:8px; box-shadow:0 10px 28px rgba(0,0,0,.22); padding:8px; gap:6px; }
+#menu[hidden] { display:none; }
+#menu .acoes { display:flex; gap:4px; flex-wrap:wrap; }
+#menu .acoes button { padding:3px 7px; font-size:12px; }
+#menu .valores { overflow:auto; flex:1; min-height:60px; border:1px solid var(--linha); border-radius:6px; padding:4px; }
+#menu label { display:flex; gap:6px; align-items:center; padding:1px 2px; white-space:nowrap; }
+#menu label .r { flex:1; overflow:hidden; text-overflow:ellipsis; }
+#menu label .q { color:var(--fraco); font-variant-numeric:tabular-nums; }
+#menu label .so { border:0; padding:0 4px; font-size:11px; color:var(--marca); background:transparent; visibility:hidden; }
+#menu label:hover .so { visibility:visible; }
+#menu .faixa-in { display:grid; grid-template-columns:auto 1fr; gap:4px 8px; align-items:center; }
+#menu h5 { margin:2px 0; font-size:12px; color:var(--fraco); text-transform:uppercase; letter-spacing:.04em; }
+#menu li { list-style:none; display:flex; gap:6px; align-items:center; padding:2px 4px; border-radius:4px; cursor:grab; }
+#menu li.arrastando { opacity:.4; }
+#menu li.alvo { box-shadow:0 -2px 0 var(--marca); }
+#menu ul { margin:0; padding:0; overflow:auto; flex:1; }
+#cruz { position:fixed; inset:0; z-index:15; background:rgba(0,0,0,.35); display:flex; align-items:flex-start; justify-content:center; padding:5vh 2vw; }
+#cruz[hidden] { display:none; }
+#cruz .janela { background:var(--papel); border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.3); max-width:96vw; max-height:88vh; display:flex; flex-direction:column; }
+#cruz .topo { display:flex; gap:10px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--linha); flex-wrap:wrap; }
+#cruz .topo h3 { margin:0; font-size:14px; }
+#cruz .corpo { overflow:auto; padding:0 0 8px; }
+#cruz table { width:auto; }
+#cruz th, #cruz td { white-space:nowrap; padding:4px 10px; }
+#cruz td.n { cursor:pointer; }
+#cruz td.n:hover { outline:2px solid var(--marca); outline-offset:-2px; }
+#cruz th.lin { position:sticky; left:0; background:var(--papel); max-width:280px; overflow:hidden; text-overflow:ellipsis; cursor:pointer; text-align:left; }
+#cruz tr.total td, #cruz tr.total th { font-weight:600; border-top:2px solid var(--linha); }
 </style>
 </head>
 <body>
 <header>
   <h1>Agamemnon <small id="caixa"></small></h1>
-  <input type="search" id="busca" placeholder="Buscar processo, tipo ou unidade">
-  <select id="ano"><option value="">Todos os anos</option></select>
-  <select id="tipo"><option value="">Todos os tipos</option></select>
-  <select id="modelo" hidden><option value="">Com ou sem modelo</option></select>
-  <button id="limpar">Limpar</button>
+  <input type="search" id="busca" placeholder="Buscar (ex.: p11:homologado  conf<50  -unidade:GR1)"
+    title="Texto solto procura no processo, tipo, unidade e nº do AI. Por campo: p11:homologado (contém), tipo=auto de infração (igual; use aspas para espaços), conf<50, parado>=1095, ultdoc>2026-01-01. Um - na frente nega. Campos: p01 a p21, conf, ano, tipo, unidade, docs, parado, andamentos, ultdoc, ultand ou o começo do título da coluna.">
+  <div class="ferramentas">
+    <button id="b-seg" title="Mostrar ou esconder o painel de segmentadores">Segmentar</button>
+    <button id="b-cruz" title="Contar processos cruzando duas colunas">Tabela cruzada</button>
+    <button id="b-cols" title="Escolher, esconder e reordenar colunas">Colunas</button>
+    <button id="b-csv" title="Baixar o que está na lista (filtros e colunas visíveis) como CSV">Exportar CSV</button>
+    <button id="limpar" title="Apagar busca, filtros e agrupamento">Limpar</button>
+  </div>
   <details id="legenda" hidden><summary>Legenda</summary><div class="caixa-leg">
     <h4>Fundo da célula: confiança do modelo</h4>
     <span><i class="amostra"></i>alta</span><span><i class="amostra" style="background:var(--nv-media)"></i>média</span>
@@ -153,7 +226,17 @@ blockquote { margin:4px 0; padding:4px 10px; border-left:3px solid var(--marca);
   </div></details>
   <span class="conta" id="conta"></span>
 </header>
-<div class="rolo"><table id="lista"><thead><tr></tr></thead><tbody></tbody></table></div>
+<div id="chips"></div>
+<div id="meio">
+  <aside id="seg" hidden></aside>
+  <div class="rolo" id="rolo-lista"><table id="lista"><thead><tr></tr></thead><tbody></tbody></table></div>
+</div>
+<footer id="rodape"></footer>
+<div id="menu" hidden></div>
+<div id="cruz" hidden><div class="janela"><div class="topo"><h3>Tabela cruzada</h3>
+  <label>linhas <select id="cruz-l"></select></label><label>colunas <select id="cruz-c"></select></label>
+  <span class="fraco">sobre os processos filtrados · clique numa célula para filtrar a lista</span>
+  <button id="cruz-fechar" style="margin-left:auto">Fechar (Esc)</button></div><div class="corpo" id="cruz-corpo"></div></div></div>
 
 <aside id="detalhe">
   <div class="topo">
@@ -181,7 +264,7 @@ const data = (v, hora) => { const m = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d))
 const arquivo = c => "file:///" + encodeURI(String(c).replace(/\\/g, "/")).replace(/#/g, "%23").replace(/\?/g, "%3F");
 
 // Uma coluna por pergunta já respondida (do respostas-*.csv), logo depois do processo.
-const RESP = (A.colunas_respostas || []).map(c => ({k: c.k, t: `${Number(c.n)} · ${c.t}`, dica: c.texto, r: 1,
+const RESP = (A.colunas_respostas || []).map(c => ({k: c.k, t: `${Number(c.n)} · ${c.t}`, dica: c.texto, r: 1, nn: c.n,
   n: c.k === "p19_qtd_intervalos_3anos" ? 1 : 0}));
 const CONF = A.modelo ? [{k: "conf", t: "Confiab.", n: 1, conf: 1,
   dica: "Nota de 0 a 100 das respostas do modelo neste processo (veja a Legenda). Vazia: o modelo ainda não leu."}] : [];
@@ -192,8 +275,6 @@ const COLS = [
   {k: "pdf_para_ocr", t: "PDF p/ OCR", n: 1}, {k: "paginas_pdf", t: "Páginas", n: 1}, {k: "tamanho_mb", t: "MB", n: 1},
   {k: "qtd_andamentos", t: "Andamentos", n: 1}, {k: "data_ultimo_andamento", t: "Último andamento", d: 1},
   {k: "dias_sem_andamento", t: "Dias parado", n: 1}, {k: "unidade_ultimo_andamento", t: "Unidade do último andamento", c: "curto"}];
-const NUMERICA = Object.fromEntries(COLS.map(c => [c.k, !!c.n]));
-const estado = {busca: "", ano: "", tipo: "", modelo: "", ordem: "processo", desc: false};
 const FILTRO_MODELO = {com: p => p.modelo, sem: p => !p.modelo, nc: p => p.modelo_nc > 0, cg: p => p.modelo_cg > 0,
   baixa: p => p.m_baixa > 0, rev: p => p.m_rev > 0, ind: p => p.m_ind > 0, ncg: p => p.m_nc_gaijul > 0, ncc: p => p.m_nc_cruz > 0};
 const ROTULO_FILTRO = [["com", "Com resposta do modelo"], ["sem", "Sem resposta do modelo"], ["nc", "Diverge da referência"],
@@ -211,7 +292,6 @@ function barra(n) {
 }
 const porNumero = Object.fromEntries(A.processos.map(p => [p.processo_numeros, p]));
 
-function opcoes(sel, valores) { for (const v of valores) sel.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`); }
 function contar(lista, chave) { const c = {}; for (const p of lista) c[p[chave]] = (c[p[chave]] || 0) + 1; return c; }
 
 function celula(c, p) {
@@ -242,21 +322,356 @@ function celula(c, p) {
   return `<td class="${c.c || ""}"${c.c === "curto" ? ` title="${esc(v)}"` : ""}>${esc(v)}</td>`;
 }
 
+// ---------- motor da lista: dimensões, filtros, busca, ordenação, grupos, segmentadores
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const vazio = v => v === "" || v == null || (Array.isArray(v) && !v.length);
+// dimensões que não são coluna da tabela: servem para filtrar, segmentar, agrupar e cruzar
+const FAIXAS = ["90 a 100", "70 a 89", "50 a 69", "abaixo de 50", "sem modelo"];
+const faixaDe = p => vazio(p.conf) ? FAIXAS[4] : p.conf >= 90 ? FAIXAS[0] : p.conf >= 70 ? FAIXAS[1] : p.conf >= 50 ? FAIXAS[2] : FAIXAS[3];
+const SINAIS = [["nc", "diverge da referência"], ["ncg", "diverge do GAIJUL"], ["ncc", "diverge do cruzamento"], ["cg", "GAIJUL corrigido"],
+  ["baixa", "baixa confiança ou sem evidência"], ["ind", "revisão indeterminada"], ["rev", "decidido por revisão"]];
+const VIRT = A.modelo ? [
+  {k: "_modelo", t: "Situação do modelo", get: p => p.modelo ? "lido pelo modelo" : "ainda não lido"},
+  {k: "_faixa", t: "Faixa de confiabilidade", get: faixaDe, ordemValores: FAIXAS},
+  {k: "_sinais", t: "Sinais do modelo", multi: 1, get: p => SINAIS.filter(([f]) => FILTRO_MODELO[f](p)).map(x => x[1]),
+   ordemValores: SINAIS.map(x => x[1])}] : [];
+const DIMS = [...COLS, ...VIRT];
+const DIM = Object.fromEntries(DIMS.map(c => [c.k, c]));
+const valor = (c, p) => c.get ? c.get(p) : c.d ? String(p[c.k] || "").slice(0, 10) : (p[c.k] ?? "");
+// número e data filtram por intervalo; o resto (e o ano) por lista de valores
+const porFaixa = c => !c.get && !c.cru && !!(c.n || c.d);
+const rotuloValor = (c, v) => vazio(v) ? "(vazio)" : c.d || /^\d{4}-\d\d-\d\d$/.test(v) ? data(v) : String(v);
+
+const ESTADO_PADRAO = () => ({busca: "", filtros: {}, ordem: [{k: "processo", desc: false}], grupo: "", cruz: {l: "ano", c: A.modelo ? "_faixa" : "tipo_processo"}});
+let estado = ESTADO_PADRAO();
+const fechados = new Set();   // grupos fechados (não vão para o endereço)
+
+// preferências deste navegador: colunas, segmentadores e painel. Sem armazenamento, valem só até fechar.
+const PREFS = "agamemnon-visualizador";
+const prefs = {ordemCols: [], ocultas: [], seg: A.modelo ? ["_modelo", "_faixa", "_sinais", "ano", "tipo_processo", "unidade_ultimo_andamento"]
+  : ["ano", "tipo_processo", "unidade_ultimo_andamento"], painel: true};
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || "{}")); } catch (e) { /* sem armazenamento: fica o padrão */ }
+const salvarPrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) { /* idem */ } };
+function visiveis() {
+  const ordem = [...prefs.ordemCols.filter(k => DIM[k] && !DIM[k].get), ...COLS.map(c => c.k).filter(k => !prefs.ordemCols.includes(k))];
+  return ["processo", ...ordem.filter(k => k !== "processo" && !prefs.ocultas.includes(k))].map(k => DIM[k]);
+}
+
+function passa(k, f, p) {
+  const c = DIM[k];
+  if (!c) return true;
+  const v = valor(c, p);
+  if (f.v || f.fora) {
+    const vs = c.multi ? v : [String(v)];
+    return f.v ? vs.some(x => f.v.includes(x)) : !vs.some(x => f.fora.includes(x));
+  }
+  if (vazio(v)) return false;
+  if (c.d) return (!f.de || v >= f.de) && (!f.ate || v <= f.ate);
+  const n = Number(v);
+  return (vazio(f.de) || n >= Number(f.de)) && (vazio(f.ate) || n <= Number(f.ate));
+}
+
+// busca: texto solto ou campo:valor, campo=valor, campo>n, campo<=data; "-" na frente nega
+const ALIAS = {unidade: "unidade_ultimo_andamento", tipo: "tipo_processo", docs: "qtd_documentos", parado: "dias_sem_andamento",
+  dias: "dias_sem_andamento", andamentos: "qtd_andamentos", ultdoc: "data_ultimo_documento", ultand: "data_ultimo_andamento",
+  nota: "conf", confiab: "conf", sinais: "_sinais", faixa: "_faixa", modelo: "_modelo"};
+function dimDaBusca(nome) {
+  nome = norm(nome);
+  const pn = /^p(\d{1,2})$/.exec(nome);
+  if (pn) return COLS.find(c => c.r && Number(c.nn) === Number(pn[1]));
+  const k = ALIAS[nome] || nome;
+  return DIM[k] || DIMS.find(c => norm(c.t).replace(/^\d+ · /, "").startsWith(nome));
+}
+function compara(c, x, op, alvo) {
+  if (op === ":") return norm(x).includes(norm(alvo));
+  if (op === "=") return norm(x) === norm(alvo);
+  if (vazio(x)) return false;
+  const ehData = c.d || /^\d{4}-\d\d/.test(alvo);
+  const a = ehData ? String(x) : Number(x), b = ehData ? alvo : Number(String(alvo).replace(",", "."));
+  return op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : a <= b;
+}
+function termosDaBusca(texto) {
+  return (texto.match(/-?(?:[^\s"]*"[^"]*"?|[^\s"]+)/g) || []).map(t => {
+    const neg = t.length > 1 && t.startsWith("-");
+    if (neg) t = t.slice(1);
+    const m = /^([^:<>=\s]+)(:|>=|<=|>|<|=)(.+)$/.exec(t);
+    const c = m && dimDaBusca(m[1]);
+    if (c) {
+      const alvo = m[3].replace(/"/g, "");
+      return {neg, teste: p => { const v = valor(c, p); return (Array.isArray(v) ? v : [v]).some(x => compara(c, x, m[2], alvo)); }};
+    }
+    const n = norm(t.replace(/"/g, ""));
+    return {neg, teste: p => p._busca.includes(n)};
+  });
+}
+
+// uma passada só: as linhas que passam em tudo e, para os segmentadores e o menu de filtro de cada
+// coluna, as que só falham no filtro daquela coluna (como o filtro do Excel)
+function calcular() {
+  const ks = Object.keys(estado.filtros), termos = termosDaBusca(estado.busca), quase = [];
+  for (const p of A.processos) {
+    if (!termos.every(t => t.teste(p) !== t.neg)) continue;
+    let falha = null, n = 0;
+    for (const k of ks) if (!passa(k, estado.filtros[k], p)) { falha = k; if (++n > 1) break; }
+    if (n <= 1) quase.push([p, falha]);
+  }
+  return {linhas: quase.filter(x => !x[1]).map(x => x[0]), quase};
+}
+const linhasSem = (quase, k) => quase.filter(([, f]) => !f || f === k).map(x => x[0]);
+function contagem(c, linhas) {
+  const m = new Map();
+  for (const p of linhas) { const v = valor(c, p); for (const x of (c.multi ? v : [v])) { const s = String(x ?? ""); m.set(s, (m.get(s) || 0) + 1); } }
+  const e = [...m.entries()];
+  if (c.ordemValores) e.sort((a, b) => c.ordemValores.indexOf(a[0]) - c.ordemValores.indexOf(b[0]));
+  else if (c.cru || c.d) e.sort((a, b) => b[0].localeCompare(a[0]));
+  else e.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"));
+  return e;
+}
+function comparar(a, b) {
+  for (const {k, desc} of estado.ordem) {
+    const c = DIM[k];
+    if (!c) continue;
+    const va = valor(c, a), vb = valor(c, b), ea = vazio(va), eb = vazio(vb);
+    if (ea !== eb) return ea ? 1 : -1;   // sem valor vai sempre para o fim
+    if (ea) continue;
+    const r = c.n ? Number(va) - Number(vb) : String(va).localeCompare(String(vb), "pt-BR");
+    if (r) return desc ? -r : r;
+  }
+  return 0;
+}
+const selecionado = (f, v) => !f ? false : f.v ? f.v.includes(v) : f.fora ? !f.fora.includes(v) : false;
+function alternar(k, v) {   // clique num valor de segmentador: liga ou desliga só ele
+  const f = estado.filtros[k];
+  const lista = f && f.v ? [...f.v] : [];
+  const i = lista.indexOf(v);
+  if (i >= 0) lista.splice(i, 1); else lista.push(v);
+  if (lista.length) estado.filtros[k] = {v: lista}; else delete estado.filtros[k];
+}
+function textoFiltro(k, f) {
+  const c = DIM[k];
+  if (f.v) return `${c.t}: ${f.v.length ? f.v.map(v => rotuloValor(c, v)).slice(0, 3).join(", ") + (f.v.length > 3 ? ` (+${f.v.length - 3})` : "") : "nenhum"}`;
+  if (f.fora) return `${c.t}: menos ${f.fora.map(v => rotuloValor(c, v)).slice(0, 3).join(", ")}${f.fora.length > 3 ? ` (+${f.fora.length - 3})` : ""}`;
+  const fmt = v => c.d ? data(v) : num(v);
+  return `${c.t}: ${!vazio(f.de) && !vazio(f.ate) ? `${fmt(f.de)} a ${fmt(f.ate)}` : !vazio(f.de) ? `≥ ${fmt(f.de)}` : `≤ ${fmt(f.ate)}`}`;
+}
+
+// ---------- desenho da lista
+let ultimo = {linhas: [], quase: []};
+function cabecalho(vis) {
+  const multi = estado.ordem.length > 1;
+  return vis.map(c => {
+    const i = estado.ordem.findIndex(o => o.k === c.k);
+    const ord = i < 0 ? "" : `<span class="ord">${estado.ordem[i].desc ? "▼" : "▲"}${multi ? i + 1 : ""}</span>`;
+    return `<th data-k="${c.k}" class="${c.n ? "n" : ""}" title="${esc((c.dica ? c.dica + " · " : "") + "clique: ordenar · Shift+clique: ordenar também por esta")}"><span class="tit">${c.t}</span>${ord}<button class="fcol${estado.filtros[c.k] ? " ativo" : ""}" data-f="${c.k}" title="Filtrar, ordenar, agrupar">▾</button></th>`;
+  }).join("");
+}
+function corpo(linhas, vis) {
+  const linha = p => `<tr data-n="${p.processo_numeros}"${p.processo_numeros === aberto ? ' class="aberto"' : ""}>${vis.map(c => celula(c, p)).join("")}</tr>`;
+  if (!linhas.length) return `<tr><td colspan="${vis.length}" class="vazio">Nenhum processo com esse filtro.</td></tr>`;
+  const g = DIM[estado.grupo];
+  if (!g) return linhas.map(linha).join("");
+  const grupos = new Map();
+  for (const p of linhas) { const v = String(valor(g, p)); if (!grupos.has(v)) grupos.set(v, []); grupos.get(v).push(p); }
+  const ordem = contagem(g, linhas).map(e => e[0]);
+  return ordem.map(v => {
+    const ps = grupos.get(v), fechado = fechados.has(v);
+    const comM = ps.filter(p => !vazio(p.conf));
+    const extra = A.modelo ? ` · ${num(comM.length)} com modelo${comM.length ? ` · nota média ${Math.round(comM.reduce((s, p) => s + p.conf, 0) / comM.length)}` : ""}`
+      + ` · ${num(ps.filter(p => p.modelo_nc > 0).length)} com ≠ ref. · ${num(ps.filter(p => p.modelo_cg > 0).length)} com GAIJUL corrigido` : "";
+    return `<tr class="grupo" data-g="${esc(v)}"><td colspan="${vis.length}"><span class="gt">${fechado ? "▸" : "▾"} <b>${esc(rotuloValor(g, v))}</b> · ${num(ps.length)} processos${extra}</span></td></tr>`
+      + (fechado ? "" : ps.map(linha).join(""));
+  }).join("");
+}
+function chips() {
+  const h = [];
+  if (estado.busca) h.push(`<span class="chip"><span>busca: ${esc(estado.busca)}</span><button data-tira="busca" title="Tirar">✕</button></span>`);
+  for (const [k, f] of Object.entries(estado.filtros))
+    if (DIM[k]) h.push(`<span class="chip" title="${esc(textoFiltro(k, f))}"><span>${esc(textoFiltro(k, f))}</span><button data-tira="f:${esc(k)}" title="Tirar">✕</button></span>`);
+  if (DIM[estado.grupo]) h.push(`<span class="chip"><span>agrupado por ${esc(DIM[estado.grupo].t)}</span><button data-grupos="abrir" title="Abrir todos os grupos">▾</button><button data-grupos="fechar" title="Fechar todos os grupos">▸</button><button data-tira="grupo" title="Desagrupar">✕</button></span>`);
+  if (estado.ordem.length > 1) h.push(`<span class="chip"><span>ordem: ${estado.ordem.map(o => DIM[o.k] ? DIM[o.k].t + (o.desc ? " ▼" : " ▲") : "").join(", ")}</span><button data-tira="ordem" title="Voltar à ordem do processo">✕</button></span>`);
+  if (h.length) h.push('<span class="chip limpa" data-tira="tudo">limpar tudo</span>');
+  $("chips").innerHTML = h.join("");
+}
+function rodape(linhas) {
+  const docs = linhas.reduce((s, p) => s + (Number(p.qtd_documentos) || 0), 0);
+  const partes = [`<span><b>${num(linhas.length)}</b> de ${num(A.processos.length)} processos</span>`, `<span><b>${num(docs)}</b> documentos</span>`];
+  if (A.modelo) {
+    const comM = linhas.filter(p => !vazio(p.conf));
+    const soma = k => linhas.reduce((s, p) => s + (p[k] || 0), 0);
+    partes.push(`<span><b>${num(comM.length)}</b> com modelo</span>`,
+      `<span>nota média <b>${comM.length ? Math.round(comM.reduce((s, p) => s + p.conf, 0) / comM.length) : "—"}</b></span>`,
+      `<span><b>${num(soma("modelo_nc"))}</b> respostas ≠ referência em <b>${num(linhas.filter(p => p.modelo_nc > 0).length)}</b> processos</span>`,
+      `<span><b>${num(soma("modelo_cg"))}</b> GAIJUL corrigido</span>`,
+      `<span><b>${num(linhas.filter(p => p.m_baixa > 0).length)}</b> processos com baixa confiança</span>`,
+      `<span><b>${num(linhas.filter(p => p.m_ind > 0).length)}</b> com revisão indeterminada</span>`);
+  }
+  $("rodape").innerHTML = partes.join("");
+}
+const abertos = new Set();   // segmentadores com a lista inteira aberta
+function segmentadores(quase) {
+  $("seg").hidden = !prefs.painel;
+  $("b-seg").classList.toggle("ligado", prefs.painel);
+  if (!prefs.painel) return;
+  const livres = DIMS.filter(c => !porFaixa(c) && c.k !== "processo" && !prefs.seg.includes(c.k));
+  let h = `<select class="addseg" id="addseg"><option value="">＋ segmentar por…</option>${livres.map(c => `<option value="${c.k}">${esc(c.t)}</option>`).join("")}</select>`;
+  for (const k of prefs.seg) {
+    const c = DIM[k];
+    if (!c) continue;
+    const f = estado.filtros[k], cont = contagem(c, linhasSem(quase, k));
+    if (f && f.v) for (const v of f.v) if (!cont.some(e => e[0] === v)) cont.push([v, 0]);
+    const max = Math.max(1, ...cont.map(e => e[1])), todos = abertos.has(k), mostrar = todos ? cont : cont.slice(0, 10);
+    h += `<div class="fatia"><h4><b>${esc(c.t)}</b>${f ? `<button data-seglimpa="${k}" title="Tirar o filtro">limpar</button>` : ""}<button data-segtira="${k}" title="Tirar este segmentador">✕</button></h4>`
+      + mostrar.map(([v, n]) => `<button class="si${selecionado(f, v) ? " sel" : f ? " apagado" : ""}" data-sk="${k}" data-sv="${esc(v)}" title="${esc(rotuloValor(c, v))}"><i style="width:${100 * n / max}%"></i><span class="r">${esc(rotuloValor(c, v))}</span><span class="q">${num(n)}</span></button>`).join("")
+      + (cont.length > 10 ? `<button class="mais" data-segmais="${k}">${todos ? "mostrar menos" : `mostrar todos (${num(cont.length)})`}</button>` : "") + "</div>";
+  }
+  $("seg").innerHTML = h;
+}
 function listar() {
-  const termos = estado.busca.toLowerCase().split(/\s+/).filter(Boolean);
-  let linhas = A.processos.filter(p => (!estado.ano || p.ano === estado.ano) && (!estado.tipo || p.tipo_processo === estado.tipo)
-    && (!estado.modelo || FILTRO_MODELO[estado.modelo](p)) && termos.every(t => p._busca.includes(t)));
-  const k = estado.ordem, s = estado.desc ? -1 : 1;
-  const vazio = v => v === "" || v == null;   // sem valor vai sempre para o fim, nos dois sentidos
-  linhas.sort((a, b) => vazio(a[k]) !== vazio(b[k]) ? (vazio(a[k]) ? 1 : -1)
-    : s * (NUMERICA[k] ? (Number(a[k]) || 0) - (Number(b[k]) || 0) : String(a[k]).localeCompare(String(b[k]), "pt-BR")));
-  $("lista").tHead.rows[0].innerHTML = COLS.map(c =>
-    `<th data-k="${c.k}" class="${c.n ? "n" : ""}"${c.dica ? ` title="${esc(c.dica)}"` : ""}>${c.t}${k === c.k ? (estado.desc ? " ▼" : " ▲") : ""}</th>`).join("");
-  $("lista").tBodies[0].innerHTML = linhas.map(p =>
-    `<tr data-n="${p.processo_numeros}"${p.processo_numeros === aberto ? ' class="aberto"' : ""}>${COLS.map(c => celula(c, p)).join("")}</tr>`).join("")
-    || `<tr><td colspan="${COLS.length}" class="vazio">Nenhum processo com esse filtro.</td></tr>`;
-  const docs = linhas.reduce((s, p) => s + Number(p.qtd_documentos), 0);
-  $("conta").textContent = `${num(linhas.length)} de ${num(A.processos.length)} processos · ${num(docs)} documentos`;
+  const {linhas, quase} = calcular();
+  linhas.sort(comparar);
+  ultimo = {linhas, quase};
+  const vis = visiveis();
+  $("lista").tHead.rows[0].innerHTML = cabecalho(vis);
+  $("lista").tBodies[0].innerHTML = corpo(linhas, vis);
+  $("conta").textContent = `${num(linhas.length)} de ${num(A.processos.length)} processos`;
+  chips(); rodape(linhas); segmentadores(quase);
+  if (!$("cruz").hidden) desenharCruz();
+  gravarHash();
+}
+
+// ---------- menu de uma coluna: ordenar, filtrar (valores ou intervalo), agrupar, segmentar, ocultar
+let menuK = "", menuBusca = "";
+function abrirMenu(k, ancora) {
+  menuK = k; menuBusca = "";
+  desenharMenu();
+  const r = ancora.getBoundingClientRect(), m = $("menu");
+  m.hidden = false;
+  m.style.left = Math.max(8, Math.min(r.left - 250, innerWidth - m.offsetWidth - 8)) + "px";
+  m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + "px";
+  m.querySelector("input")?.focus();
+}
+function fecharMenu() { $("menu").hidden = true; menuK = ""; }
+function desenharMenu() {
+  const c = DIM[menuK], f = estado.filtros[menuK];
+  let h = `<h5>${esc(c.t)}</h5><div class="acoes"><button data-m="asc">Ordenar ▲</button><button data-m="desc">Ordenar ▼</button>`
+    + (!porFaixa(c) && !c.multi ? `<button data-m="grupo">${estado.grupo === menuK ? "Desagrupar" : "Agrupar"}</button>` : "")
+    + (!porFaixa(c) && !prefs.seg.includes(menuK) ? '<button data-m="seg">Segmentar</button>' : "")
+    + (menuK !== "processo" ? '<button data-m="ocultar">Ocultar</button>' : "") + (f ? '<button data-m="limpar">Tirar filtro</button>' : "") + "</div>";
+  if (porFaixa(c)) {
+    const vs = ultimo.quase.map(x => x[0]).map(p => valor(c, p)).filter(v => !vazio(v));
+    const tipo = c.d ? "date" : "number";
+    const mn = c.d ? vs.reduce((a, b) => a < b ? a : b, vs[0] || "") : Math.min(...vs.map(Number)), mx = c.d ? vs.reduce((a, b) => a > b ? a : b, vs[0] || "") : Math.max(...vs.map(Number));
+    h += `<div class="faixa-in"><span>de</span><input type="${tipo}" id="m-de" value="${esc(f?.de ?? "")}" placeholder="${esc(c.d ? data(mn) : num(mn))}">
+      <span>até</span><input type="${tipo}" id="m-ate" value="${esc(f?.ate ?? "")}" placeholder="${esc(c.d ? data(mx) : num(mx))}"></div>
+      <div class="fraco">Na lista: de ${esc(c.d ? data(mn) : num(mn))} a ${esc(c.d ? data(mx) : num(mx))}. Vazio fica de fora quando há filtro.</div>
+      <div class="acoes"><button data-m="aplicar">Aplicar</button></div>`;
+  } else {
+    const cont = contagem(c, linhasSem(ultimo.quase, menuK)), termo = norm(menuBusca);
+    const mostrar = cont.filter(([v]) => !termo || norm(rotuloValor(c, v)).includes(termo));
+    h += `<input type="search" id="m-busca" placeholder="Procurar valor" value="${esc(menuBusca)}">
+      <div class="acoes"><button data-m="todos">Marcar ${termo ? "os achados" : "todos"}</button><button data-m="nenhum">Desmarcar ${termo ? "os achados" : "todos"}</button></div>
+      <div class="valores">${mostrar.slice(0, 500).map(([v, n]) => `<label><input type="checkbox" data-mv="${esc(v)}"${!f || selecionado(f, v) ? " checked" : ""}><span class="r" title="${esc(rotuloValor(c, v))}">${esc(rotuloValor(c, v))}</span><span class="q">${num(n)}</span><button class="so" data-so="${esc(v)}" title="Só este valor">só</button></label>`).join("")
+      || '<div class="fraco">Nenhum valor.</div>'}${mostrar.length > 500 ? `<div class="fraco">… e mais ${num(mostrar.length - 500)}: procure acima.</div>` : ""}</div>`;
+  }
+  $("menu").innerHTML = h;
+}
+function marcar(v, sim) {   // caixa de um valor no menu: exclui ou inclui aquele valor
+  const c = DIM[menuK], f = estado.filtros[menuK];
+  const todos = contagem(c, linhasSem(ultimo.quase, menuK)).map(e => e[0]);
+  if (!f || f.fora) {
+    const fora = new Set(f ? f.fora : []);
+    if (sim) fora.delete(v); else fora.add(v);
+    if (fora.size) estado.filtros[menuK] = {fora: [...fora]}; else delete estado.filtros[menuK];
+  } else {
+    const dentro = new Set(f.v);
+    if (sim) dentro.add(v); else dentro.delete(v);
+    if (todos.every(x => dentro.has(x))) delete estado.filtros[menuK]; else estado.filtros[menuK] = {v: [...dentro]};
+  }
+}
+function acaoMenu(m) {
+  const c = DIM[menuK];
+  if (m === "asc" || m === "desc") estado.ordem = [{k: menuK, desc: m === "desc"}];
+  else if (m === "grupo") { estado.grupo = estado.grupo === menuK ? "" : menuK; fechados.clear(); }
+  else if (m === "seg") { prefs.seg.unshift(menuK); prefs.painel = true; salvarPrefs(); }
+  else if (m === "ocultar") { prefs.ocultas.push(menuK); salvarPrefs(); fecharMenu(); }
+  else if (m === "limpar") delete estado.filtros[menuK];
+  else if (m === "aplicar") {
+    const de = $("m-de").value, ate = $("m-ate").value;
+    if (de || ate) estado.filtros[menuK] = {de, ate}; else delete estado.filtros[menuK];
+  } else if (m === "todos" || m === "nenhum") {
+    const termo = norm(menuBusca);
+    for (const [v] of contagem(c, linhasSem(ultimo.quase, menuK))) if (!termo || norm(rotuloValor(c, v)).includes(termo)) marcar(v, m === "todos");
+    if (m === "nenhum" && !termo) estado.filtros[menuK] = {v: []};
+  }
+  listar();
+  if (menuK) desenharMenu();
+}
+
+// ---------- escolher e reordenar colunas
+function menuColunas(ancora) {
+  menuK = "";
+  const ordem = visiveis().map(c => c.k).concat(COLS.map(c => c.k).filter(k => prefs.ocultas.includes(k)));
+  $("menu").innerHTML = `<h5>Colunas: marque para mostrar, arraste para reordenar</h5><ul>${ordem.filter(k => k !== "processo").map(k =>
+    `<li draggable="true" data-col="${k}"><input type="checkbox" data-colvis="${k}"${prefs.ocultas.includes(k) ? "" : " checked"}>${esc(DIM[k].t)}</li>`).join("")}</ul>
+    <div class="acoes"><button data-colacao="todas">Mostrar todas</button><button data-colacao="padrao">Ordem e colunas padrão</button></div>`;
+  const r = ancora.getBoundingClientRect(), m = $("menu");
+  m.hidden = false;
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px";
+  m.style.top = (r.bottom + 4) + "px";
+}
+let arrastada = "";
+
+// ---------- tabela cruzada
+const cruzaveis = () => DIMS.filter(c => !porFaixa(c) && c.k !== "processo");
+function desenharCruz() {
+  const cl = DIM[estado.cruz.l] || DIM.ano, cc = DIM[estado.cruz.c] || DIM.tipo_processo;
+  const opc = sel => cruzaveis().map(c => `<option value="${c.k}"${c.k === sel ? " selected" : ""}>${esc(c.t)}</option>`).join("");
+  $("cruz-l").innerHTML = opc(cl.k); $("cruz-c").innerHTML = opc(cc.k);
+  const linhas = ultimo.linhas;
+  const vl = contagem(cl, linhas).slice(0, 60).map(e => e[0]), vc = contagem(cc, linhas).slice(0, 14).map(e => e[0]);
+  const t = {}, tl = {}, tc = {};
+  let max = 1;
+  for (const p of linhas) {
+    const a = valor(cl, p), b = valor(cc, p);
+    for (const x of (cl.multi ? a : [String(a)])) {
+      tl[x] = (tl[x] || 0) + 1;
+      for (const y of (cc.multi ? b : [String(b)])) { const k = x + "\u0001" + y; t[k] = (t[k] || 0) + 1; if (vl.includes(x) && vc.includes(y)) max = Math.max(max, t[k]); }
+    }
+    for (const y of (cc.multi ? b : [String(b)])) tc[y] = (tc[y] || 0) + 1;
+  }
+  const outrasC = Object.keys(tc).length > vc.length, outrasL = Object.keys(tl).length > vl.length;
+  const fundo = n => n ? `background:rgba(200,140,40,${(0.08 + 0.5 * n / max).toFixed(2)})` : "";
+  $("cruz-corpo").innerHTML = `<table><thead><tr><th>${esc(cl.t)} \\ ${esc(cc.t)}</th>${vc.map(y => `<th class="n" title="${esc(rotuloValor(cc, y))}">${esc(rotuloValor(cc, y).slice(0, 28))}</th>`).join("")}${outrasC ? '<th class="n">outros</th>' : ""}<th class="n">total</th></tr></thead><tbody>`
+    + vl.map(x => {
+      const naLinha = vc.reduce((s, y) => s + (t[x + "\u0001" + y] || 0), 0);
+      return `<tr><th class="lin" data-cl="${esc(x)}" title="Filtrar por ${esc(rotuloValor(cl, x))}">${esc(rotuloValor(cl, x))}</th>${vc.map(y => { const n = t[x + "\u0001" + y] || 0;
+        return n ? `<td class="n" data-cl="${esc(x)}" data-cc="${esc(y)}" style="${fundo(n)}">${num(n)}</td>` : '<td class="n fraco">·</td>'; }).join("")}${outrasC ? `<td class="n fraco">${num(tl[x] - naLinha) || ""}</td>` : ""}<td class="n"><b>${num(tl[x])}</b></td></tr>`;
+    }).join("")
+    + `<tr class="total"><th class="lin">total${outrasL ? ` (${num(Object.keys(tl).length)} valores, ${vl.length} mostrados)` : ""}</th>${vc.map(y => `<td class="n">${num(tc[y])}</td>`).join("")}${outrasC ? "<td></td>" : ""}<td class="n">${num(linhas.length)}</td></tr></tbody></table>`;
+}
+
+// ---------- endereço da página: os filtros e o processo aberto, para favoritar ou voltar
+function gravarHash() {
+  const s = {};
+  if (estado.busca) s.b = estado.busca;
+  if (Object.keys(estado.filtros).length) s.f = estado.filtros;
+  if (estado.grupo) s.g = estado.grupo;
+  if (JSON.stringify(estado.ordem) !== JSON.stringify(ESTADO_PADRAO().ordem)) s.o = estado.ordem;
+  const partes = [];
+  if (Object.keys(s).length) partes.push("v=" + encodeURIComponent(JSON.stringify(s)));
+  if (aberto) partes.push("p=" + aberto);
+  const h = partes.length ? "#" + partes.join("&") : "";
+  if (location.hash !== h) history.replaceState(null, "", h || location.pathname + location.search);
+}
+function lerHash() {
+  const h = location.hash.slice(1);
+  if (/^\d+$/.test(h)) return h;   // endereço antigo: só o número do processo
+  const r = Object.fromEntries(h.split("&").filter(x => x.includes("=")).map(x => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)]));
+  try {
+    const s = r.v ? JSON.parse(decodeURIComponent(r.v)) : {};
+    estado = {...ESTADO_PADRAO(), busca: s.b || "", filtros: s.f || {}, grupo: s.g || "", ordem: s.o || ESTADO_PADRAO().ordem};
+  } catch (e) { estado = ESTADO_PADRAO(); }
+  return r.p || "";
 }
 
 // ---------- detalhe de um processo
@@ -277,7 +692,7 @@ function abrir(numero) {
     ["Inacessíveis", num(p.inacessiveis)], ["PDF p/ OCR", num(p.pdf_para_ocr)], ["Tamanho", num(p.tamanho_mb) + " MB"],
   ].map(([r, v]) => `<span>${r} <b>${v}</b></span>`).join("");
   $("d-busca").value = "";
-  if (location.hash.slice(1) !== numero) history.replaceState(null, "", "#" + numero);
+  gravarHash();
   document.querySelectorAll("#lista tr.aberto").forEach(t => t.classList.remove("aberto"));
   document.querySelector(`#lista tr[data-n="${numero}"]`)?.classList.add("aberto");
   if (atual) { filtroDoc(); desenhar(); }
@@ -290,7 +705,7 @@ function abrir(numero) {
   }
 }
 
-function fechar() { aberto = ""; $("detalhe").classList.remove("aberto"); history.replaceState(null, "", location.pathname);
+function fechar() { aberto = ""; $("detalhe").classList.remove("aberto"); gravarHash();
   document.querySelectorAll("#lista tr.aberto").forEach(t => t.classList.remove("aberto")); }
 
 function filtroDoc() {
@@ -449,32 +864,127 @@ function desenhar() {
 }
 
 // ---------- ligações
-for (const p of A.processos) p._busca = [p.processo, p.processo_numeros, p.tipo_processo, p.unidade_ultimo_andamento, p.unidade_geradora_principal, p.p02_numero_ai].join(" ").toLowerCase();
+for (const p of A.processos) p._busca = norm([p.processo, p.processo_numeros, p.tipo_processo, p.unidade_ultimo_andamento, p.unidade_geradora_principal, p.p02_numero_ai].join(" "));
 $("caixa").textContent = A.caixa ? `caixa ${A.caixa} · gerado em ${data(A.gerado_em, 1)} · ${A.tabela}${A.respostas ? " · " + A.respostas : ""}${A.modelo ? " · " + A.modelo : ""}` :"processos.js não encontrado ao lado desta página";
-if (A.modelo) {
-  const n = f => num(A.processos.filter(FILTRO_MODELO[f]).length);
-  $("modelo").insertAdjacentHTML("beforeend", ROTULO_FILTRO.map(([f, t]) => `<option value="${f}">${t} (${n(f)})</option>`).join(""));
-  $("modelo").hidden = $("legenda").hidden = false;
-}
+if (A.modelo) $("legenda").hidden = false;
 document.title = `Agamemnon · ${A.caixa}`;
-opcoes($("ano"), Object.keys(contar(A.processos, "ano")).sort().reverse());
-opcoes($("tipo"), Object.entries(contar(A.processos, "tipo_processo")).sort((a, b) => b[1] - a[1]).map(e => e[0]));
-$("busca").oninput = e => { estado.busca = e.target.value; listar(); };
-$("ano").onchange = e => { estado.ano = e.target.value; listar(); };
-$("tipo").onchange = e => { estado.tipo = e.target.value; listar(); };
-$("modelo").onchange = e => { estado.modelo = e.target.value; listar(); };
-$("limpar").onclick = () => { estado.busca = estado.ano = estado.tipo = estado.modelo = "";
-  $("busca").value = $("ano").value = $("tipo").value = $("modelo").value = ""; listar(); };
-$("lista").tHead.onclick = e => { const k = e.target.closest("th")?.dataset.k; if (!k) return;
-  if (estado.ordem === k) estado.desc = !estado.desc; else { estado.ordem = k; estado.desc = NUMERICA[k]; } listar(); };
-$("lista").tBodies[0].onclick = e => { const n = e.target.closest("tr")?.dataset.n; if (n) abrir(n); };
+let atraso = 0;
+$("busca").oninput = e => { clearTimeout(atraso); atraso = setTimeout(() => { estado.busca = e.target.value.trim(); listar(); }, 150); };
+$("limpar").onclick = () => { const o = estado.ordem; estado = {...ESTADO_PADRAO(), ordem: o, cruz: estado.cruz}; $("busca").value = ""; fechados.clear(); listar(); };
+$("b-seg").onclick = () => { prefs.painel = !prefs.painel; salvarPrefs(); listar(); };
+$("b-csv").onclick = exportar;
+$("b-cols").onclick = e => { e.stopPropagation(); menuColunas(e.currentTarget); };
+$("b-cruz").onclick = () => { $("cruz").hidden = false; desenharCruz(); };
+$("cruz-fechar").onclick = () => { $("cruz").hidden = true; };
+$("cruz").onclick = e => {
+  if (e.target === $("cruz")) { $("cruz").hidden = true; return; }
+  const td = e.target.closest("[data-cl]");
+  if (!td) return;
+  estado.filtros[estado.cruz.l] = {v: [td.dataset.cl]};
+  if (td.dataset.cc !== undefined) estado.filtros[estado.cruz.c] = {v: [td.dataset.cc]};
+  $("cruz").hidden = true; listar();
+};
+$("cruz-l").onchange = e => { estado.cruz.l = e.target.value; desenharCruz(); };
+$("cruz-c").onchange = e => { estado.cruz.c = e.target.value; desenharCruz(); };
+$("lista").tHead.onclick = e => {
+  const fb = e.target.closest("[data-f]");
+  if (fb) { e.stopPropagation(); if (menuK === fb.dataset.f && !$("menu").hidden) fecharMenu(); else abrirMenu(fb.dataset.f, fb); return; }
+  const k = e.target.closest("th")?.dataset.k;
+  if (!k) return;
+  const i = estado.ordem.findIndex(o => o.k === k);
+  if (e.shiftKey) { if (i >= 0) estado.ordem[i].desc = !estado.ordem[i].desc; else estado.ordem.push({k, desc: !!DIM[k].n}); }
+  else estado.ordem = [{k, desc: i === 0 && estado.ordem.length === 1 ? !estado.ordem[0].desc : !!DIM[k].n}];
+  listar();
+};
+$("lista").tBodies[0].onclick = e => {
+  const g = e.target.closest("tr.grupo");
+  if (g) { const v = g.dataset.g; if (fechados.has(v)) fechados.delete(v); else fechados.add(v); listar(); return; }
+  const n = e.target.closest("tr")?.dataset.n; if (n) abrir(n);
+};
+$("chips").onclick = e => {
+  const t = e.target.closest("[data-tira]")?.dataset.tira, gr = e.target.closest("[data-grupos]")?.dataset.grupos;
+  if (gr) { const g = DIM[estado.grupo]; fechados.clear(); if (gr === "fechar") for (const [v] of contagem(g, ultimo.linhas)) fechados.add(v); listar(); return; }
+  if (!t) return;
+  if (t === "busca") { estado.busca = ""; $("busca").value = ""; }
+  else if (t === "grupo") { estado.grupo = ""; fechados.clear(); }
+  else if (t === "ordem") estado.ordem = ESTADO_PADRAO().ordem;
+  else if (t === "tudo") { estado = {...ESTADO_PADRAO(), cruz: estado.cruz}; $("busca").value = ""; fechados.clear(); }
+  else delete estado.filtros[t.slice(2)];
+  listar();
+};
+$("seg").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.sk) alternar(b.dataset.sk, b.dataset.sv);
+  else if (b.dataset.seglimpa) delete estado.filtros[b.dataset.seglimpa];
+  else if (b.dataset.segtira) { prefs.seg = prefs.seg.filter(k => k !== b.dataset.segtira); salvarPrefs(); }
+  else if (b.dataset.segmais) { const k = b.dataset.segmais; if (abertos.has(k)) abertos.delete(k); else abertos.add(k); }
+  listar();
+};
+$("seg").onchange = e => { if (e.target.id === "addseg" && e.target.value) { prefs.seg.unshift(e.target.value); salvarPrefs(); listar(); } };
+$("menu").onclick = e => {
+  e.stopPropagation();
+  const b = e.target.closest("button");
+  if (b?.dataset.m) acaoMenu(b.dataset.m);
+  else if (b?.dataset.so !== undefined) { e.preventDefault(); estado.filtros[menuK] = {v: [b.dataset.so]}; listar(); desenharMenu(); }
+  else if (b?.dataset.colacao) {
+    if (b.dataset.colacao === "todas") prefs.ocultas = []; else { prefs.ocultas = []; prefs.ordemCols = []; }
+    salvarPrefs(); listar(); menuColunas($("b-cols"));
+  }
+};
+$("menu").onchange = e => {
+  const t = e.target;
+  if (t.dataset.mv !== undefined) { marcar(t.dataset.mv, t.checked); listar(); desenharMenu(); }
+  else if (t.dataset.colvis) {
+    const k = t.dataset.colvis;
+    prefs.ocultas = t.checked ? prefs.ocultas.filter(x => x !== k) : [...prefs.ocultas, k];
+    salvarPrefs(); listar();
+  } else if (t.id === "m-de" || t.id === "m-ate") acaoMenu("aplicar");
+};
+$("menu").oninput = e => {
+  if (e.target.id !== "m-busca") return;
+  menuBusca = e.target.value; const pos = e.target.selectionStart;
+  desenharMenu(); const i = $("m-busca"); i.focus(); i.setSelectionRange(pos, pos);
+};
+$("menu").ondragstart = e => { arrastada = e.target.closest("li")?.dataset.col || ""; e.target.closest("li")?.classList.add("arrastando"); };
+$("menu").ondragover = e => { const li = e.target.closest("li"); if (!li || !arrastada) return; e.preventDefault();
+  $("menu").querySelectorAll("li.alvo").forEach(x => x.classList.remove("alvo")); li.classList.add("alvo"); };
+$("menu").ondrop = e => {
+  const alvo = e.target.closest("li")?.dataset.col;
+  if (!alvo || !arrastada || alvo === arrastada) return;
+  e.preventDefault();
+  const ordem = [...$("menu").querySelectorAll("li")].map(li => li.dataset.col).filter(k => k !== arrastada);
+  ordem.splice(ordem.indexOf(alvo), 0, arrastada);
+  prefs.ordemCols = ordem; arrastada = ""; salvarPrefs(); listar(); menuColunas($("b-cols"));
+};
+$("menu").ondragend = () => { arrastada = ""; $("menu").querySelectorAll("li").forEach(x => x.classList.remove("arrastando", "alvo")); };
+document.addEventListener("click", e => { if (!$("menu").hidden && !e.target.closest("#menu")) fecharMenu(); });
 $("fechar").onclick = fechar;
-document.onkeydown = e => { if (e.key === "Escape" && aberto) fechar(); };
+document.onkeydown = e => {
+  if (e.key !== "Escape") return;
+  if (!$("menu").hidden) fecharMenu(); else if (!$("cruz").hidden) $("cruz").hidden = true; else if (aberto) fechar();
+};
 document.querySelector(".abas").onclick = e => { const a = e.target.dataset?.aba; if (a) { aba = a; $("d-busca").value = ""; desenhar(); } };
 $("d-busca").oninput = desenhar; $("d-sit").onchange = desenhar;
 $("d-corpo").onclick = e => { const b = e.target.closest("[data-fr]"); if (b) { filtroResp = b.dataset.fr; desenhar(); $("d-corpo").scrollTop = 0; } };
+
+// CSV do que está na lista: colunas visíveis, na ordem e com os filtros de agora (só no navegador)
+function exportar() {
+  const vis = visiveis(), q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const extra = A.modelo ? [["lido pelo modelo", p => p.modelo ? "sim" : "não"]] : [];
+  const linhas = [[...vis.map(c => c.t), ...extra.map(x => x[0])].map(q).join(";"),
+    ...ultimo.linhas.map(p => [...vis.map(c => p[c.k]), ...extra.map(x => x[1](p))].map(q).join(";"))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + linhas.join("\r\n")], {type: "text/csv;charset=utf-8"}));
+  a.download = `agamemnon-${norm(A.caixa).replace(/[^a-z0-9]+/g, "-")}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+const deInicio = lerHash();
+$("busca").value = estado.busca;
 listar();
-if (location.hash.length > 1) abrir(location.hash.slice(1));
+if (deInicio) abrir(deInicio);
 </script>
 </body>
 </html>

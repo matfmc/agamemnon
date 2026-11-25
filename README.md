@@ -177,6 +177,34 @@ Sinais de confiabilidade (o botão "Legenda" no cabeçalho explica todos):
   referência (GAIJUL ou cruzamento), evidência e SEI citado achado ou não entre os documentos.
   O valor do modelo e o sem modelo ficam lado a lado, destacados quando diferem.
 
+Tabela, filtros e segmentação (tudo na própria página, sem servidor):
+
+- **Filtro por coluna:** o `▾` de cada cabeçalho abre um menu para ordenar, agrupar, segmentar,
+  ocultar e filtrar. Texto e ano filtram por lista de valores com contagem, procura e "só este",
+  como no Excel. Números e datas filtram por intervalo de/até. As contagens do menu e dos
+  segmentadores consideram todos os outros filtros, menos o da própria coluna.
+- **Busca por campo:** `p11:homologado` (contém), `tipo="auto de infração"` (igual; aspas para
+  espaços), `conf<50`, `parado>=1095`, `ultdoc>2026-01-01`, e `-` na frente nega. Os campos são
+  `p01` a `p21`, `conf`, `ano`, `tipo`, `unidade`, `docs`, `parado`, `andamentos`, `ultdoc`,
+  `ultand`, `sinais`, `faixa` ou o começo do título da coluna. Texto solto procura no processo,
+  no tipo, na unidade e no nº do AI.
+- **Etiquetas:** cada filtro ativo vira uma etiqueta com `✕` abaixo do cabeçalho. Busca,
+  filtros, agrupamento e ordem ficam no endereço da página (`#v=…&p=<processo>`), então um
+  favorito volta ao mesmo recorte.
+- **Segmentar:** painel à esquerda com barras clicáveis. O padrão traz situação do modelo,
+  faixa de confiabilidade, sinais do modelo, ano, tipo e unidade; "＋ segmentar por…" junta
+  qualquer outra coluna.
+- **Agrupar** por uma coluna: grupos que abrem e fecham, com processos, nota média e
+  divergências.
+- **Tabela cruzada:** contagem de linhas × colunas sobre o que está filtrado; o clique numa
+  célula filtra a lista.
+- **Colunas:** mostrar, ocultar e arrastar para reordenar. A escolha fica guardada neste
+  navegador. Shift+clique no cabeçalho ordena por mais de uma coluna.
+- **Exportar CSV:** baixa o que está na lista, com as colunas visíveis, em UTF-8 e separado por
+  `;`.
+- **Rodapé:** totais do recorte (processos, documentos, nota média, divergências, GAIJUL
+  corrigido, baixa confiança).
+
 ## Respostas do formulário sem modelo
 
 ```powershell
