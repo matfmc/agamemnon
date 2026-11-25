@@ -121,3 +121,18 @@ def test_por_pergunta_preenche_o_que_faltou():
     d = lote.por_pergunta({"respostas": [{"pergunta": "p03", **_r("sim")}]})
     assert list(d) == [f"p{n}" for n in lote.NUMS] and d["p03"]["valor"] == "sim"
     assert d["p01"]["confianca"] == "sem_evidencia" and lote.por_pergunta(None) is None
+
+
+def test_alertas_sem_auto_fora_do_gaijul_e_ausencia(tmp_path):
+    linha = {c: "" for c in lote.COLUNAS} | {"processo_numeros": "99999000001202600", "p01_valor": "não",
+                                              "p03_valor": "não", "p04_valor": "não", "p04_evidencia": "Termo de apreensão 5",
+                                              "p17_valor": "sim"}
+    resp = {"p01_e_auto": "sim", "gaijul_autos": "0"}
+    al = lote.alertas(linha, resp)
+    assert lote.SEM_AUTO in al and lote.FORA_GAIJUL in al and f"2 {lote.POR_AUSENCIA}" in al
+    assert lote.alertas(linha | {"p01_valor": "sim", "p03_valor": "sim"}, {"p01_e_auto": "sim", "gaijul_autos": "1"}) == ""
+    arq = tmp_path / "modelo-respostas-x.csv"
+    lote.gravar([linha | {"alertas": ""}], arq)
+    assert lote.remarcar(arq, {"99999000001202600": resp}) == 1
+    import csv
+    assert lote.SEM_AUTO in next(csv.DictReader(arq.open(encoding="utf-8-sig"), delimiter=";"))["alertas"]

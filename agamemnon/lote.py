@@ -260,7 +260,37 @@ def itens_de_revisao(a: dict | None, b: dict | None, resp: dict, ok_a: dict, ok_
 # ---------------------------------------------------------------- consolidação
 COLUNAS_POR_PERGUNTA = ["valor", "detalhe", "fonte", "confianca", "sei", "evidencia", "referencia", "referencia_fonte",
                         "concorda_referencia", "revisao", "motivo"]
-COLUNAS = ["processo", "processo_numeros", "ano", "rodada"] + [f"p{n}_{c}" for n in NUMS for c in COLUNAS_POR_PERGUNTA]
+COLUNAS = ["processo", "processo_numeros", "ano", "rodada", "alertas"] + [f"p{n}_{c}" for n in NUMS for c in COLUNAS_POR_PERGUNTA]
+# Alertas do processo (coluna `alertas`, separados por " | "). Achados da rodada de 25/11/2026: nos
+# processos de 2025-26 o modelo costuma dizer que não há auto (apuração ainda sem auto lavrado),
+# contra o cruzamento, que olha o tipo do processo; muitos estão fora do GAIJUL; e o "não" de uma
+# pergunta vem sem trecho literal, porque não há o que copiar quando algo falta.
+SEM_AUTO = "sem auto lavrado: o modelo diz que não é auto, o cruzamento diz que é"
+FORA_GAIJUL = "fora do GAIJUL"
+POR_AUSENCIA = "respostas 'não' sem trecho literal (por ausência)"
+
+
+def alertas(linha: dict, resp: dict) -> str:
+    saida = []
+    if normal(linha.get("p01_valor")).startswith("nao") and normal(resp.get("p01_e_auto")).startswith("sim"):
+        saida.append(SEM_AUTO)
+    if (resp.get("gaijul_autos") or "").strip() in ("", "0"):
+        saida.append(FORA_GAIJUL)
+    ausentes = sum(1 for n in SIM_NAO if normal(linha.get(f"p{n}_valor")).startswith("nao")
+                   and (not (linha.get(f"p{n}_evidencia") or "").strip() or linha.get(f"p{n}_confianca") == "sem_evidencia"))
+    if ausentes:
+        saida.append(f"{ausentes} {POR_AUSENCIA}")
+    return " | ".join(saida)
+
+
+def remarcar(arq: Path, resp: dict[str, dict]) -> int:
+    """Refaz a coluna `alertas` de um `modelo-respostas-*.csv` já gravado, sem ir à API."""
+    with arq.open(encoding="utf-8-sig", newline="") as f:
+        linhas = list(csv.DictReader(f, delimiter=";"))
+    for l in linhas:
+        l["alertas"] = alertas(l, resp.get(l["processo_numeros"], {}))
+    gravar([{c: l.get(c, "") for c in COLUNAS} for l in linhas], arq)
+    return sum(1 for l in linhas if l["alertas"])
 
 
 def consolidar(proc: dict, a: dict | None, b: dict | None, revisados: dict[str, dict], itens: list[dict], resp: dict,
@@ -290,6 +320,7 @@ def consolidar(proc: dict, a: dict | None, b: dict | None, revisados: dict[str, 
                       f"{k}_concorda_referencia": "" if conc is None else ("sim" if conc else "não"),
                       f"{k}_revisao": revisados.get(k, {}).get("decisao", ""),
                       f"{k}_motivo": revisados.get(k, {}).get("motivo") or pedidos.get(k, {}).get("motivo", "")})
+    linha["alertas"] = alertas(linha, resp)
     return linha
 
 
@@ -597,6 +628,14 @@ def main(args: list[str]) -> int:
         if nome in args:
             i = args.index(nome)
             opc[nome], args = args[i + 1], args[:i] + args[i + 2:]
+    if "--remarcar" in args:     # só refaz a coluna `alertas` do CSV da rodada, sem API
+        config.escolher_dados(opc.get("--pasta"))
+        da_caixa = config.CAIXAS / _pasta(args[0])
+        arq = da_caixa / "modelo" / opc["--rodada"] / f"modelo-respostas-{opc['--rodada']}.csv"
+        arq_r = _mais_recente(da_caixa, "respostas-*.csv", "as respostas sem modelo")
+        resp = {l["processo_numeros"]: l for l in csv.DictReader(arq_r.open(encoding="utf-8-sig"), delimiter=";")}
+        print(f"{remarcar(arq, resp)} processos com alerta em {arq}")
+        return 0
     todos = "--todos" in args
     args = [a for a in args if a != "--todos"]
     if not todos and "--piloto" not in opc and "--rodada" not in opc:

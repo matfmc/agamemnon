@@ -115,6 +115,12 @@ def _resumo_modelo(m: dict) -> dict:
         saida["m_baixa"] += nv in ("baixa", "grave")
     saida["conf"] = round(100 * pontos / len(respondidas)) if respondidas else ""
     saida["conf_n"] = [conta[n] for n in NIVEIS]
+    # alertas do processo, da coluna `alertas` do lote: sem auto lavrado, fora do GAIJUL, "não" por ausência
+    al = m.get("alertas", "")
+    saida["alertas"] = al
+    saida["m_sa"] = int("sem auto lavrado" in al)
+    saida["m_fg"] = int("fora do GAIJUL" in al)
+    saida["m_aus"] = int("por ausência" in al)
     return saida
 
 
