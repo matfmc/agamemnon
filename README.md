@@ -194,6 +194,15 @@ Tabela, filtros e segmentação (tudo na própria página, sem servidor):
 - **Segmentar:** painel à esquerda com barras clicáveis. O padrão traz situação do modelo,
   faixa de confiabilidade, sinais do modelo, ano, tipo e unidade; "＋ segmentar por…" junta
   qualquer outra coluna.
+- **Origem das respostas:** de onde veio cada resposta.
+  - Da rodada de agentes: consenso das leituras A e B, revisão Sonnet, revisão Opus ou uma
+    leitura só.
+  - Das regras determinísticas (sem modelo).
+  - De uma correção humana.
+  
+  Por processo, use o segmentador "Origem das respostas" (o processo entra se tem pelo menos
+  uma resposta daquela origem). Por pergunta, use o bloco "Origem desta resposta" no `▾` da
+  coluna. Na busca: `origem:opus` ou `p11o:opus`.
 - **Agrupar** por uma coluna: grupos que abrem e fecham, com processos, nota média e
   divergências.
 - **Tabela cruzada:** contagem de linhas × colunas sobre o que está filtrado; o clique numa

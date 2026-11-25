@@ -175,6 +175,7 @@ th .ord { color:var(--marca); font-size:11px; margin-left:2px; }
 #menu[hidden] { display:none; }
 #menu .acoes { display:flex; gap:4px; flex-wrap:wrap; }
 #menu .acoes button { padding:3px 7px; font-size:12px; }
+#menu .acoes button.ligado { border-color:var(--marca); background:var(--marca-fundo); color:var(--marca); font-weight:600; }
 #menu .valores { overflow:auto; flex:1; min-height:60px; border:1px solid var(--linha); border-radius:6px; padding:4px; }
 #menu label { display:flex; gap:6px; align-items:center; padding:1px 2px; white-space:nowrap; }
 #menu label .r { flex:1; overflow:hidden; text-overflow:ellipsis; }
@@ -383,7 +384,22 @@ const REVD = [
   {k: "_conf", t: "Conferido", get: p => revDe(p.processo_numeros).conferido ? "conferido" : "não conferido"},
   {k: "_obs", t: "Observação", get: p => temObs(p.processo_numeros) ? "com observação" : "sem observação"},
   {k: "_ed", t: "Correção", get: p => Object.keys(revDe(p.processo_numeros).celulas || {}).length ? "com correção" : "sem correção"}];
-const DIMS = [...COLS, ...VIRT, ...REVD];
+// de onde veio cada resposta: da rodada de agentes (e por qual caminho), das regras sem modelo
+// (cruzamento com GAIJUL, título, árvore, andamentos) ou de uma correção na revisão humana
+const ORIGEM_CURTA = {ab: "agentes: consenso A e B", sonnet: "agentes: revisão Sonnet", opus: "agentes: revisão Opus", uma: "agentes: uma leitura"};
+const REGRAS = "regras (determinístico)", HUMANA = "correção humana";
+const ORD_ORIGEM = [...Object.values(ORIGEM_CURTA), REGRAS, HUMANA];
+function origemCel(c, p) {
+  if (p._orig && c.k in p._orig) return HUMANA;
+  const o = p[c.k + "_o"];
+  if (o) return ORIGEM_CURTA[o] || "agentes";
+  return vazio(p[c.k]) ? "" : REGRAS;
+}
+const ORIGEMD = [
+  {k: "_origem", t: "Origem das respostas", multi: 1, ordemValores: ORD_ORIGEM,
+   get: p => [...new Set(RESP.map(c => origemCel(c, p)).filter(Boolean))]},
+  ...RESP.map(c => ({k: "_o:" + c.k, t: `${c.t} · origem`, ordemValores: ORD_ORIGEM, get: p => origemCel(c, p)}))];
+const DIMS = [...COLS, ...VIRT, ...REVD, ...ORIGEMD];
 const DIM = Object.fromEntries(DIMS.map(c => [c.k, c]));
 const valor = (c, p) => c.get ? c.get(p) : c.d ? String(p[c.k] || "").slice(0, 10) : (p[c.k] ?? "");
 // número e data filtram por intervalo; o resto (e o ano) por lista de valores
@@ -399,6 +415,7 @@ const PREFS = "agamemnon-visualizador";
 const prefs = {ordemCols: [], ocultas: [], seg: A.modelo ? ["_modelo", "_faixa", "_sinais", "ano", "tipo_processo", "unidade_ultimo_andamento"]
   : ["ano", "tipo_processo", "unidade_ultimo_andamento"], painel: true};
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || "{}")); } catch (e) { /* sem armazenamento: fica o padrão */ }
+if (!prefs.origem) { prefs.seg = ["_origem", ...prefs.seg.filter(k => k !== "_origem")]; prefs.origem = 1; }   // idem, o da origem
 if (!prefs.rev) { prefs.seg = ["_conf", ...prefs.seg.filter(k => k !== "_conf")]; prefs.rev = 1; }   // o segmentador da revisão entra uma vez
 const salvarPrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) { /* idem */ } };
 function visiveis() {
@@ -423,9 +440,11 @@ function passa(k, f, p) {
 // busca: texto solto ou campo:valor, campo=valor, campo>n, campo<=data; "-" na frente nega
 const ALIAS = {unidade: "unidade_ultimo_andamento", tipo: "tipo_processo", docs: "qtd_documentos", parado: "dias_sem_andamento",
   dias: "dias_sem_andamento", andamentos: "qtd_andamentos", ultdoc: "data_ultimo_documento", ultand: "data_ultimo_andamento",
-  nota: "conf", confiab: "conf", conferido: "_conf", obs: "_obs", observacao: "_obs", correcao: "_ed", corrigido: "_ed", sinais: "_sinais", faixa: "_faixa", modelo: "_modelo"};
+  nota: "conf", confiab: "conf", conferido: "_conf", obs: "_obs", observacao: "_obs", correcao: "_ed", corrigido: "_ed", sinais: "_sinais", faixa: "_faixa", modelo: "_modelo", origem: "_origem"};
 function dimDaBusca(nome) {
   nome = norm(nome);
+  const po = /^p(\d{1,2})o$/.exec(nome);   // p11o:opus = origem da resposta da pergunta 11
+  if (po) { const c = COLS.find(c => c.r && Number(c.nn) === Number(po[1])); return c && DIM["_o:" + c.k]; }
   const pn = /^p(\d{1,2})$/.exec(nome);
   if (pn) return COLS.find(c => c.r && Number(c.nn) === Number(pn[1]));
   const k = ALIAS[nome] || nome;
@@ -514,7 +533,7 @@ function cabecalho(vis) {
     + th("_ed", "fx-ed", "✎", "Células corrigidas: duplo clique numa resposta para corrigir") + vis.map(c => {
     const i = estado.ordem.findIndex(o => o.k === c.k);
     const ord = i < 0 ? "" : `<span class="ord">${estado.ordem[i].desc ? "▼" : "▲"}${multi ? i + 1 : ""}</span>`;
-    return `<th data-k="${c.k}" class="${c.n ? "n" : ""}${c.k === "processo" ? " fixa fx-pr" : ""}" title="${esc((c.dica ? c.dica + " · " : "") + "clique: ordenar · Shift+clique: ordenar também por esta")}"><span class="tit">${c.t}</span>${ord}<button class="fcol${estado.filtros[c.k] ? " ativo" : ""}" data-f="${c.k}" title="Filtrar, ordenar, agrupar">▾</button></th>`;
+    return `<th data-k="${c.k}" class="${c.n ? "n" : ""}${c.k === "processo" ? " fixa fx-pr" : ""}" title="${esc((c.dica ? c.dica + " · " : "") + "clique: ordenar · Shift+clique: ordenar também por esta")}"><span class="tit">${c.t}</span>${ord}<button class="fcol${estado.filtros[c.k] || estado.filtros["_o:" + c.k] ? " ativo" : ""}" data-f="${c.k}" title="Filtrar, ordenar, agrupar">▾</button></th>`;
   }).join("");
 }
 function corpo(linhas, vis) {
@@ -627,6 +646,11 @@ function desenharMenu() {
       <div class="acoes"><button data-m="todos">Marcar ${termo ? "os achados" : "todos"}</button><button data-m="nenhum">Desmarcar ${termo ? "os achados" : "todos"}</button></div>
       <div class="valores">${mostrar.slice(0, 500).map(([v, n]) => `<label><input type="checkbox" data-mv="${esc(v)}"${!f || selecionado(f, v) ? " checked" : ""}><span class="r" title="${esc(rotuloValor(c, v))}">${esc(rotuloValor(c, v))}</span><span class="q">${num(n)}</span><button class="so" data-so="${esc(v)}" title="Só este valor">só</button></label>`).join("")
       || '<div class="fraco">Nenhum valor.</div>'}${mostrar.length > 500 ? `<div class="fraco">… e mais ${num(mostrar.length - 500)}: procure acima.</div>` : ""}</div>`;
+  }
+  if (c.r && DIM["_o:" + menuK]) {   // origem desta resposta: agentes (por caminho), regras ou correção humana
+    const ko = "_o:" + menuK, co = DIM[ko], fo = estado.filtros[ko];
+    h += `<h5>Origem desta resposta</h5><div class="acoes">${contagem(co, linhasSem(ultimo.quase, ko)).map(([v, n]) =>
+      `<button data-orig="${esc(v)}" class="${selecionado(fo, v) ? "ligado" : ""}">${esc(rotuloValor(co, v))} (${num(n)})</button>`).join("")}</div>`;
   }
   $("menu").innerHTML = h;
 }
@@ -1195,6 +1219,7 @@ $("menu").onclick = e => {
   e.stopPropagation();
   const b = e.target.closest("button");
   if (b?.dataset.m) acaoMenu(b.dataset.m);
+  else if (b?.dataset.orig !== undefined) { alternar("_o:" + menuK, b.dataset.orig); listar(); desenharMenu(); }
   else if (b?.dataset.so !== undefined) { e.preventDefault(); estado.filtros[menuK] = {v: [b.dataset.so]}; listar(); desenharMenu(); }
   else if (b?.dataset.colacao) {
     if (b.dataset.colacao === "todas") prefs.ocultas = []; else { prefs.ocultas = []; prefs.ordemCols = []; }
