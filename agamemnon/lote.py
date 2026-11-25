@@ -81,8 +81,21 @@ _RESPOSTA = {"type": "object", "additionalProperties": False,
                             "evidencia": {"type": "string"},
                             "confianca": {"type": "string", "enum": ["alta", "media", "baixa", "sem_evidencia"]},
                             "obs": {"type": "string"}}}
-SCHEMA_LEITURA = {"type": "object", "additionalProperties": False, "required": [f"p{n}" for n in NUMS],
-                  "properties": {f"p{n}": _RESPOSTA for n in NUMS}}
+# Uma lista de itens, e não um objeto com 21 chaves: o objeto gera uma gramática grande demais
+# para a saída estruturada ("compiled grammar is too large"). `por_pergunta` volta ao dicionário.
+SCHEMA_LEITURA = {"type": "object", "additionalProperties": False, "required": ["respostas"], "properties": {"respostas": {
+    "type": "array", "items": {**_RESPOSTA, "required": ["pergunta", *_RESPOSTA["required"]],
+                               "properties": {"pergunta": {"type": "string", "enum": [f"p{n}" for n in NUMS]},
+                                              **_RESPOSTA["properties"]}}}}}
+
+
+def por_pergunta(resposta: dict | None) -> dict | None:
+    """{"respostas": [{pergunta, ...}]} -> {pNN: {...}}; pergunta que faltou vira resposta vazia."""
+    if resposta is None:
+        return None
+    itens = {i["pergunta"]: {k: v for k, v in i.items() if k != "pergunta"} for i in resposta.get("respostas", [])}
+    vazio = {"valor": "", "detalhe": "", "sei": [], "evidencia": "", "confianca": "sem_evidencia", "obs": "faltou na resposta"}
+    return {f"p{n}": itens.get(f"p{n}", vazio) for n in NUMS}
 DECISOES = ["confirma_gaijul", "corrige_gaijul", "leitura_a", "leitura_b", "outro", "indeterminado"]
 SCHEMA_REVISAO = {"type": "object", "additionalProperties": False, "required": ["itens"], "properties": {"itens": {
     "type": "array", "items": {
@@ -410,7 +423,8 @@ def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome
 
         res = {}
         for leitura in LEITURAS:
-            res[leitura] = rod.executar(f"leitura-{leitura}", LEITOR, pedidos[leitura], 1, cli)
+            res[leitura] = {k: {**r, "resposta": por_pergunta(r["resposta"])}
+                            for k, r in rod.executar(f"leitura-{leitura}", LEITOR, pedidos[leitura], 1, cli).items()}
         diario.diga(f"leituras: A {len(res['a'])} e B {len(res['b'])} de {total} · custo até aqui US$ {rod.custo:.2f}",
                     etapa=1, nivel="ok", contadores={"custo US$": round(rod.custo, 2)})
 

@@ -89,3 +89,9 @@ def test_piloto_metade_com_divergencia():
     assert len(escolhidos) == 10
     assert sum(resp[p["processo_numeros"]]["p03_diverge"] == "sim" for p in escolhidos) == 5
     assert escolhidos == lote.escolher(tabela, resp, 10)          # estável
+
+
+def test_por_pergunta_preenche_o_que_faltou():
+    d = lote.por_pergunta({"respostas": [{"pergunta": "p03", **_r("sim")}]})
+    assert list(d) == [f"p{n}" for n in lote.NUMS] and d["p03"]["valor"] == "sim"
+    assert d["p01"]["confianca"] == "sem_evidencia" and lote.por_pergunta(None) is None

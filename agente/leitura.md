@@ -26,6 +26,9 @@ as perguntas; nos demais, só trechos em volta de palavras-chave, e o pacote diz
 
 ## Perguntas
 
+Responda um item por pergunta, de p01 a p21, todas, sem pular nenhuma; o campo `pergunta` leva
+o código (`p01`...).
+
 - **p01** É processo de auto de infração? `valor`: sim/não. `detalhe`: o tipo do processo
   (auto de infração, apuração de infração, outro: qual).
 - **p02** Número do auto de infração. `valor`: número e série como no documento (ex.: `123456-B`);
