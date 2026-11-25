@@ -189,29 +189,39 @@ divergências. O arquivo tem nome de servidor (pergunta 19) e fica só na pasta 
 ## Respostas do formulário pelo modelo
 
 ```powershell
-.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Piloto 20     # piloto
-.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Todos         # a caixa inteira
-.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Rodada <nome> # retoma
+.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Piloto 20 -Desde 2022               # piloto
+.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Todos -Desde 2022 -Orcamento 90     # escopo, com teto de gasto
+.\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Rodada <nome>                       # retoma
 ```
 
-Não vai ao SEI. Responde as 21 perguntas do formulário em todos os processos com o modelo, pela
-Message Batches API (metade do preço, resposta em minutos ou horas), e usa as respostas sem
-modelo e o GAIJUL só como referência. O script lê a chave do 1Password (item `chave api Claude`)
-e o workspace (item `omnius`); nada é gravado. O andamento aparece no Corrin.
+Não vai ao SEI. Responde as 21 perguntas do formulário com o modelo, pela Message Batches API
+(metade do preço, resposta em minutos ou horas), e usa as respostas sem modelo e o GAIJUL só
+como referência. O script lê a chave do 1Password (item `chave api Claude`) e o workspace (item
+`omnius`); nada é gravado. O andamento aparece no Corrin.
+
+`-Desde` deixa só os processos desse ano de protocolo em diante. A ordem é a de prioridade:
+autos de infração primeiro, do ano mais antigo do escopo ao mais novo, depois os demais. A
+rodada anda em blocos de 200 processos e, com `-Orcamento` (US$), para antes do bloco que
+passaria do teto, pela média gasta até ali; o resto sai retomando com um teto maior.
 
 1. **Pacote** (`agamemnon/pacotes.py`): índice dos documentos, andamentos e texto. Vão inteiros,
    até 40 mil caracteres, os documentos que decidem as perguntas (auto, termos, relatórios,
-   decisões, pareceres, notificações, AR, certidões, editais, alegações, ofícios, recursos) e o
-   último documento; dos demais, trechos em volta de palavras-chave. Documento cancelado, sem
-   acesso, movido ou anexado não entra.
-2. **Leituras A e B** (Haiku 5.5), às cegas: A lê na ordem direta com esforço médio, B na ordem
-   inversa com esforço alto. Cada resposta traz valor, detalhe, SEI, trecho literal e confiança,
-   num schema fechado. As regras estão em `agente/leitura.md`.
-3. **Conferência** sem modelo: o SEI citado existe no processo e o trecho está no pacote.
-4. **Revisão** (Opus 5.5) do que A e B discordam, do que tem evidência que não confere ou
-   confiança baixa, e do que diverge da referência. Onde a referência é o GAIJUL, ou o cruzamento
-   já marcava divergência GAIJUL × SEI, a revisão é reforçada (esforço alto) e só corrige o GAIJUL
-   com evidência literal e conclusiva (`agente/revisao.md`).
+   decisões, pareceres, notificações, AR, certidões, editais, alegações, ofícios, recursos,
+   resumos, informações) e o último documento; dos demais, trechos em volta de palavras-chave.
+   Documento cancelado, sem acesso, movido ou anexado não entra.
+2. **Leituras A e B** (Haiku 5.5, esforço médio), às cegas, enviadas juntas: A recebe os
+   documentos do mais recente para o mais antigo; B, primeiro os que reúnem o processo
+   (decisões, julgamentos, resumos, relatórios, informações), também do mais recente. Cada
+   resposta traz valor, detalhe, SEI, trecho literal e confiança, num schema fechado. As regras
+   estão em `agente/leitura.md`.
+3. **Conferência** sem modelo: o SEI citado existe no processo e o trecho está no pacote,
+   aceitando pequenas diferenças (85% das sequências de 4 palavras precisam aparecer).
+4. **Revisão** do que A e B discordam, do que tem evidência que não confere ou confiança baixa, e
+   do que diverge da referência, com um pacote menor: índice e andamentos completos, texto só dos
+   documentos ligados aos itens. A reforçada (referência do GAIJUL, ou divergência GAIJUL × SEI
+   já marcada no cruzamento) vai ao Opus 5.5 com esforço alto e só corrige o GAIJUL com evidência
+   literal e conclusiva, salvo nos julgamentos (p11 a p13): o GAIJUL pode estar desatualizado, e
+   a decisão assinada no SEI prevalece. A comum vai ao Sonnet 5.5 (`agente/revisao.md`).
 5. **Consolidação**: `modelo-respostas-<rodada>.csv` (por pergunta: valor, detalhe, fonte,
    confiança, SEI, evidência, referência, se concorda com ela, decisão e motivo da revisão) e
    `resumo.json` (concordância e custo).

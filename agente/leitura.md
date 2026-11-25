@@ -5,6 +5,11 @@ as perguntas; nos demais, só trechos em volta de palavras-chave, e o pacote diz
 
 ## Regras
 
+- **Do mais recente para o mais antigo.** Procure primeiro nos documentos mais recentes e nos
+  que reúnem o processo (decisões, julgamentos, resumos, relatórios, informações, notas técnicas,
+  certidões): eles costumam contar o que veio antes. Quando dois documentos se contradizem,
+  vale o mais recente assinado, e o `obs` diz qual foi superado.
+
 - **Sem inferir.** Responda só o que está escrito no pacote. Sem evidência, `valor` fica vazio
   e `confianca` é `sem_evidencia`. Não deduza pelo costume, pelo formato de um número nem pelo
   que "normalmente" acontece.

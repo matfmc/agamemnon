@@ -1,7 +1,7 @@
 # Respostas do formulario pelo modelo (Message Batches API), sem ir ao SEI. Acompanhe pelo Corrin.
 #
-#   .\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Piloto 20          piloto
-#   .\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Todos              a caixa inteira
+#   .\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Piloto 20 -Desde 2022                 piloto
+#   .\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Todos -Desde 2022 -Orcamento 90       escopo inteiro, com teto de gasto
 #   .\scripts\lote-caixa.ps1 -Origem 'EI CT Itaituba' -Rodada <nome>      retoma uma rodada
 #
 # A chave vem do 1Password (cofre Desenvolvimento): o item 'chave api Claude' e o workspace do
@@ -11,6 +11,8 @@ param(
     [int]$Piloto = 0,
     [switch]$Todos,
     [string]$Rodada,
+    [int]$Desde = 0,
+    [double]$Orcamento = 0,
     [string]$Pasta,
     [string]$ItemChave = 'chave api Claude',
     [string]$CampoChave = 'credential',
@@ -34,6 +36,8 @@ $argumentos = @('run', 'python', '-m', 'agamemnon.lote', $Origem)
 if ($Piloto) { $argumentos += @('--piloto', $Piloto) }
 if ($Todos) { $argumentos += '--todos' }
 if ($Rodada) { $argumentos += @('--rodada', $Rodada) }
+if ($Desde) { $argumentos += @('--desde', $Desde) }
+if ($Orcamento) { $argumentos += @('--orcamento', $Orcamento.ToString([Globalization.CultureInfo]::InvariantCulture)) }
 if ($Pasta) { $argumentos += @('--pasta', $Pasta) }
 & uv @argumentos
 $codigo = $LASTEXITCODE

@@ -1,27 +1,37 @@
 """Respostas do formulário pelo modelo, em lote (Message Batches API), sem ir ao SEI.
 
-    uv run python -m agamemnon.lote "EI CT Itaituba" --piloto 20
-    uv run python -m agamemnon.lote "EI CT Itaituba" --todos
-    uv run python -m agamemnon.lote "EI CT Itaituba" --rodada piloto-2026-11-25-1030   # retoma
+    uv run python -m agamemnon.lote "EI CT Itaituba" --piloto 20 --desde 2022
+    uv run python -m agamemnon.lote "EI CT Itaituba" --todos --desde 2022 --orcamento 90
+    uv run python -m agamemnon.lote "EI CT Itaituba" --rodada <nome>        # retoma
 
 Precisa de ANTHROPIC_API_KEY e ANTHROPIC_WORKSPACE_ID no ambiente (o script
 `scripts\\lote-caixa.ps1` os lê do 1Password). Nada é gravado com a chave.
 
-Fluxo, para cada processo:
+**Quais e em que ordem.** `--desde` deixa só os processos desse ano de protocolo em diante. A
+ordem é a de prioridade: primeiro os autos de infração (pergunta 1 do cruzamento sem modelo),
+do ano mais antigo do escopo para o mais novo; depois os demais. A rodada anda em blocos de
+`BLOCO` processos, cada um do pacote à consolidação; antes de cada bloco, confere o gasto e para
+se o próximo passar do `--orcamento` (US$). O que ficou de fora sai numa rodada retomada com um
+orçamento maior.
+
+Fluxo, para cada processo de um bloco:
 
 1. **Pacote** (`agamemnon.pacotes`): índice, andamentos e texto dos documentos.
-2. **Leituras A e B** (Haiku 5.5, às cegas): as 21 perguntas, sem ver o GAIJUL nem o cruzamento.
-   A lê os documentos em ordem direta com esforço médio; B, em ordem inversa com esforço alto.
-3. **Conferência** (sem modelo): o SEI citado existe no processo e a evidência está no pacote.
+2. **Leituras A e B** (Haiku 5.5, às cegas, esforço médio): as 21 perguntas, sem ver o GAIJUL nem
+   o cruzamento. A recebe os documentos do mais recente para o mais antigo; B, primeiro as
+   decisões, resumos e relatórios. Os dois lotes vão juntos.
+3. **Conferência** (sem modelo): o SEI citado existe no processo e a evidência está no pacote
+   (aceita pequenas diferenças: quase todas as sequências de palavras precisam aparecer).
 4. **Seleção para revisão**, por pergunta: A e B discordam; evidência não confere; confiança
    baixa; as leituras divergem da referência (GAIJUL ou cruzamento sem modelo); ou o cruzamento
    já marcava divergência entre GAIJUL e SEI. Onde a referência é o GAIJUL, a revisão é reforçada.
-5. **Revisão** (Opus 5.5): vê as leituras e a referência. Na reforçada (esforço alto), o GAIJUL só
-   é corrigido com evidência literal e conclusiva.
+5. **Revisão**, com um pacote menor (só os documentos ligados aos itens): a reforçada no Opus 5.5
+   (esforço alto), que só corrige o GAIJUL com evidência literal e conclusiva, salvo nos
+   julgamentos (p11 a p13), em que a decisão assinada no SEI prevalece; a comum no Sonnet 5.5.
 6. **Consolidação**: `modelo-respostas-<rodada>.csv` e `resumo.json` na pasta da rodada.
 
-Tudo fica em `<pasta>/agamemnon/caixas/<caixa>/modelo/<rodada>/`: pacotes, pedidos, resultados
-brutos de cada lote (`<etapa>.jsonl`) e o estado (`estado.json`). Rodar de novo com `--rodada`
+Tudo fica em `<pasta>/agamemnon/caixas/<caixa>/modelo/<rodada>/`: pacotes, resultados brutos de
+cada lote (`<etapa>-<bloco>.jsonl`) e o estado (`estado.json`). Rodar de novo com `--rodada`
 retoma: lote já enviado não é reenviado, e o que deu erro vai num lote novo (até 3 tentativas).
 """
 from __future__ import annotations
@@ -45,16 +55,18 @@ from .respostas import PERGUNTAS, ler_tabela
 from .tabela import _mais_recente
 
 LEITOR = "claude-haiku-5-5"
-REVISOR = "claude-opus-5-5"
-LEITURAS = {"a": {"ordem": "direta", "effort": "medium"}, "b": {"ordem": "inversa", "effort": "high"}}
+REVISOR = "claude-opus-5-5"          # revisão reforçada
+REVISOR_COMUM = "claude-sonnet-5-5"  # revisão comum
+LEITURAS = {"a": {"ordem": "recente", "effort": "medium"}, "b": {"ordem": "prioridade", "effort": "medium"}}
 MAX_TOKENS = 32_000
 TENTATIVAS = 3
-ESPERA = 30   # segundos entre consultas ao lote
+ESPERA = 30      # segundos entre consultas ao lote
+BLOCO = 200      # processos por bloco
 # US$ por milhão de tokens, já com o desconto de 50% do lote (entrada, saída)
-PRECO = {LEITOR: (0.05, 0.25), REVISOR: (2.00, 10.00)}
+PRECO = {LEITOR: (0.05, 0.25), REVISOR: (2.00, 10.00), REVISOR_COMUM: (1.00, 5.00)}
 PRECO_LONGO = {LEITOR: (0.25, 1.25)}   # Haiku 5.5 acima de 100 mil tokens de entrada
 ETAPAS = ["Escolher processos e montar pacotes", "Leituras A e B (Haiku 5.5)", "Conferir e escolher revisões",
-          "Revisão (Opus 5.5)", "Consolidar"]
+          "Revisão (Opus 5.5 e Sonnet 5.5)", "Consolidar"]
 
 NUMS = [f"{i:02d}" for i in range(1, 22)]
 SIM_NAO = {"01", "03", "04", "10", "14", "15", "16", "17", "18", "21"}
@@ -64,6 +76,7 @@ NUMERO = {"19"}
 AUTO = {"02"}
 LIVRE = {"08", "09"}        # texto livre: não se compara nem vai para revisão
 CURTO = {"05", "06"}        # texto curto: compara por igualdade aproximada
+JULGAMENTO = {"11", "12", "13"}   # o GAIJUL pode estar desatualizado: a decisão assinada no SEI prevalece
 # referência (coluna do respostas-*.csv) e se ela vem sempre do GAIJUL
 REFERENCIA = {"01": "p01_e_auto", "02": "p02_numero_ai", "03": "p03_embargo", "04": "p04_apreensao",
               "05": "p05_tipo_ultimo_documento", "06": "p06_unidade_ultimo_documento", "07": "p07_data_ultimo_documento",
@@ -73,13 +86,14 @@ REFERENCIA = {"01": "p01_e_auto", "02": "p02_numero_ai", "03": "p03_embargo", "0
               "21": "p21_manifestacao_pfe"}
 APOIO_GAIJUL = {"10", "14", "15"}
 TEXTO_PERGUNTA = {n: t for n, t, *_ in PERGUNTAS}
+ORDEM_CONFIANCA = ["alta", "media", "baixa", "sem_evidencia"]
 
 _RESPOSTA = {"type": "object", "additionalProperties": False,
              "required": ["valor", "detalhe", "sei", "evidencia", "confianca", "obs"],
              "properties": {"valor": {"type": "string"}, "detalhe": {"type": "string"},
                             "sei": {"type": "array", "items": {"type": "string"}},
                             "evidencia": {"type": "string"},
-                            "confianca": {"type": "string", "enum": ["alta", "media", "baixa", "sem_evidencia"]},
+                            "confianca": {"type": "string", "enum": ORDEM_CONFIANCA},
                             "obs": {"type": "string"}}}
 # Uma lista de itens, e não um objeto com 21 chaves: o objeto gera uma gramática grande demais
 # para a saída estruturada ("compiled grammar is too large"). `por_pergunta` volta ao dicionário.
@@ -87,6 +101,14 @@ SCHEMA_LEITURA = {"type": "object", "additionalProperties": False, "required": [
     "type": "array", "items": {**_RESPOSTA, "required": ["pergunta", *_RESPOSTA["required"]],
                                "properties": {"pergunta": {"type": "string", "enum": [f"p{n}" for n in NUMS]},
                                               **_RESPOSTA["properties"]}}}}}
+DECISOES = ["confirma_gaijul", "corrige_gaijul", "leitura_a", "leitura_b", "outro", "indeterminado"]
+SCHEMA_REVISAO = {"type": "object", "additionalProperties": False, "required": ["itens"], "properties": {"itens": {
+    "type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "required": ["pergunta", "valor", "detalhe", "sei", "evidencia", "confianca", "decisao", "motivo"],
+        "properties": {"pergunta": {"type": "string", "enum": [f"p{n}" for n in NUMS]},
+                       **{k: v for k, v in _RESPOSTA["properties"].items() if k != "obs"},
+                       "decisao": {"type": "string", "enum": DECISOES}, "motivo": {"type": "string"}}}}}}
 
 
 def por_pergunta(resposta: dict | None) -> dict | None:
@@ -96,14 +118,6 @@ def por_pergunta(resposta: dict | None) -> dict | None:
     itens = {i["pergunta"]: {k: v for k, v in i.items() if k != "pergunta"} for i in resposta.get("respostas", [])}
     vazio = {"valor": "", "detalhe": "", "sei": [], "evidencia": "", "confianca": "sem_evidencia", "obs": "faltou na resposta"}
     return {f"p{n}": itens.get(f"p{n}", vazio) for n in NUMS}
-DECISOES = ["confirma_gaijul", "corrige_gaijul", "leitura_a", "leitura_b", "outro", "indeterminado"]
-SCHEMA_REVISAO = {"type": "object", "additionalProperties": False, "required": ["itens"], "properties": {"itens": {
-    "type": "array", "items": {
-        "type": "object", "additionalProperties": False,
-        "required": ["pergunta", "valor", "detalhe", "sei", "evidencia", "confianca", "decisao", "motivo"],
-        "properties": {"pergunta": {"type": "string", "enum": [f"p{n}" for n in NUMS]},
-                       **{k: v for k, v in _RESPOSTA["properties"].items() if k != "obs"},
-                       "decisao": {"type": "string", "enum": DECISOES}, "motivo": {"type": "string"}}}}}}
 
 
 # ---------------------------------------------------------------- comparação
@@ -126,7 +140,7 @@ def valores(n: str, s: str) -> frozenset | None:
         if n in SIM_NAO:
             if q.startswith("sim"):
                 saida.add("sim")
-            elif q.startswith("nao") or q.startswith("não"):
+            elif q.startswith("nao"):
                 saida.add("nao")
             else:
                 return None    # "indício", "indeterminado": não compara
@@ -168,12 +182,29 @@ def concordam(n: str, a: str, b: str) -> bool | None:
     return va == vb
 
 
-def confere(r: dict, texto_normal: str, seis: set[str]) -> bool:
+class Texto:
+    """O pacote normalizado, com as sequências de 4 palavras, para conferir evidências."""
+    def __init__(self, texto: str):
+        self.normal = normal(texto)
+        palavras = re.findall(r"\w+", self.normal)
+        self.quadras = {tuple(palavras[i:i + 4]) for i in range(len(palavras) - 3)}
+
+    def contem(self, evidencia: str, minimo: float = 0.85) -> bool:
+        ev = normal(evidencia).strip("…. ")
+        if not ev:
+            return False
+        if ev in self.normal:
+            return True
+        p = re.findall(r"\w+", ev)
+        quadras = [tuple(p[i:i + 4]) for i in range(len(p) - 3)]
+        return bool(quadras) and sum(q in self.quadras for q in quadras) / len(quadras) >= minimo
+
+
+def confere(r: dict, texto: Texto, seis: set[str]) -> bool:
     """A evidência está no pacote e os SEI citados existem no processo. Resposta vazia confere."""
     if not (r.get("valor") or "").strip() or r.get("confianca") == "sem_evidencia":
         return True
-    ev = normal(r.get("evidencia") or "").strip("…. ")
-    if not ev or ev not in texto_normal:
+    if not texto.contem(r.get("evidencia") or ""):
         return False
     return all(re.sub(r"\D", "", s) in seis for s in r.get("sei") or [] if re.sub(r"\D", "", s))
 
@@ -217,7 +248,7 @@ def itens_de_revisao(a: dict | None, b: dict | None, resp: dict, ok_a: dict, ok_
             reforcada = True
         if motivos:
             itens.append({"pergunta": k, "texto": TEXTO_PERGUNTA.get(n, ""), "motivo": "; ".join(dict.fromkeys(motivos)),
-                          "reforcada": reforcada,
+                          "reforcada": reforcada, "julgamento": n in JULGAMENTO,
                           "leitura_a": None if ra is None else {**ra, "evidencia_confere": ok_a.get(k, True)},
                           "leitura_b": None if rb is None else {**rb, "evidencia_confere": ok_b.get(k, True)},
                           "referencia": {"valor": ref, "fonte": fonte,
@@ -229,25 +260,25 @@ def itens_de_revisao(a: dict | None, b: dict | None, resp: dict, ok_a: dict, ok_
 # ---------------------------------------------------------------- consolidação
 COLUNAS_POR_PERGUNTA = ["valor", "detalhe", "fonte", "confianca", "sei", "evidencia", "referencia", "referencia_fonte",
                         "concorda_referencia", "revisao", "motivo"]
-COLUNAS = ["processo", "processo_numeros", "rodada"] + [f"p{n}_{c}" for n in NUMS for c in COLUNAS_POR_PERGUNTA]
+COLUNAS = ["processo", "processo_numeros", "ano", "rodada"] + [f"p{n}_{c}" for n in NUMS for c in COLUNAS_POR_PERGUNTA]
 
 
-def consolidar(proc: dict, a: dict | None, b: dict | None, rev: dict | None, itens: list[dict], resp: dict,
+def consolidar(proc: dict, a: dict | None, b: dict | None, revisados: dict[str, dict], itens: list[dict], resp: dict,
                rodada: str) -> dict:
-    linha = {"processo": proc["processo"], "processo_numeros": proc["processo_numeros"], "rodada": rodada}
-    revisados = {i["pergunta"]: i for i in (rev or {}).get("itens", [])}
+    """Uma linha do CSV. `revisados`: pNN -> item da revisão (de qualquer revisor)."""
+    linha = {"processo": proc["processo"], "processo_numeros": proc["processo_numeros"], "ano": proc.get("ano", ""),
+             "rodada": rodada}
     pedidos = {i["pergunta"]: i for i in itens}
     for n in NUMS:
         k = f"p{n}"
         ra, rb = (a or {}).get(k), (b or {}).get(k)
         if k in revisados:
             r = revisados[k]
-            fonte = "revisão reforçada (Opus)" if pedidos.get(k, {}).get("reforcada") else "revisão (Opus)"
+            fonte = "revisão reforçada (Opus)" if pedidos.get(k, {}).get("reforcada") else "revisão (Sonnet)"
         elif k in pedidos:      # foi pedida e não voltou: fica a leitura A, marcada
             r, fonte = ra or rb or {}, "leitura A (revisão pedida, sem resposta)"
         elif ra and rb:
-            r = ra if ["alta", "media", "baixa", "sem_evidencia"].index(ra["confianca"]) <= \
-                ["alta", "media", "baixa", "sem_evidencia"].index(rb["confianca"]) else rb
+            r = ra if ORDEM_CONFIANCA.index(ra["confianca"]) <= ORDEM_CONFIANCA.index(rb["confianca"]) else rb
             fonte = "leitura A" if n in LIVRE else "leituras A e B"
         else:
             r, fonte = ra or rb or {}, "uma leitura"
@@ -282,7 +313,6 @@ class Rodada:
         self.pasta, self.diario = pasta, diario
         self.arq = pasta / "estado.json"
         self.estado = json.loads(self.arq.read_text(encoding="utf-8")) if self.arq.exists() else {"lotes": {}}
-        self.custo = 0.0
 
     def salvar(self):
         self.arq.write_text(json.dumps(self.estado, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -297,66 +327,83 @@ class Rodada:
                     saida[r["id"]] = r
         return saida
 
-    def executar(self, etapa: str, modelo: str, pedidos: dict[str, dict], etapa_idx: int, cli) -> dict[str, dict]:
-        """Manda os pedidos que ainda não têm resultado, espera o lote e grava o que voltou.
-        Repete para os que falharam, até TENTATIVAS lotes por etapa."""
+    def gasto(self) -> float:
+        return sum(json.loads(l).get("custo", 0) for arq in self.pasta.glob("*.jsonl")
+                   for l in arq.read_text(encoding="utf-8").splitlines())
+
+    def executar(self, trabalhos: list[tuple[str, str, dict[str, dict]]], etapa_idx: int, cli) -> dict[str, dict[str, dict]]:
+        """Para cada (etapa, modelo, pedidos): manda o que ainda não tem resultado, todos os lotes
+        ao mesmo tempo; espera, grava e repete para o que falhou, até TENTATIVAS lotes por etapa."""
         from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
         from anthropic.types.messages.batch_create_params import Request
-        feitos = self.resultados(etapa)
-        lotes = self.estado["lotes"].setdefault(etapa, [])
+        feitos = {e: self.resultados(e) for e, _, _ in trabalhos}
+        modelo_de = {e: m for e, m, _ in trabalhos}
         while True:
-            faltam = {k: v for k, v in pedidos.items() if k not in feitos}
-            pendente = next((l for l in lotes if not l.get("baixado")), None)
-            if not faltam and not pendente:
-                break
-            if not pendente:
-                if len(lotes) >= TENTATIVAS:
-                    self.diario.diga(f"{etapa}: {len(faltam)} pedidos sem resposta depois de {TENTATIVAS} lotes", nivel="aviso",
-                                     etapa=etapa_idx)
-                    break
-                lote = cli.messages.batches.create(requests=[
-                    Request(custom_id=k, params=MessageCreateParamsNonStreaming(**v)) for k, v in faltam.items()])
-                pendente = {"id": lote.id, "pedidos": len(faltam), "criado": f"{datetime.now():%Y-%m-%d %H:%M:%S}"}
-                lotes.append(pendente)
-                self.salvar()
-                self.diario.diga(f"{etapa}: lote {lote.id} enviado com {len(faltam)} pedidos ({modelo})", etapa=etapa_idx)
+            abertos = []
+            for etapa, modelo, pedidos in trabalhos:
+                lotes = self.estado["lotes"].setdefault(etapa, [])
+                pendente = next((l for l in lotes if not l.get("baixado")), None)
+                faltam = {k: v for k, v in pedidos.items() if k not in feitos[etapa]}
+                if not pendente and faltam:
+                    if len(lotes) >= TENTATIVAS:
+                        self.diario.diga(f"{etapa}: {len(faltam)} pedidos sem resposta depois de {TENTATIVAS} lotes",
+                                         nivel="aviso", etapa=etapa_idx)
+                        continue
+                    lote = cli.messages.batches.create(requests=[
+                        Request(custom_id=k, params=MessageCreateParamsNonStreaming(**v)) for k, v in faltam.items()])
+                    pendente = {"id": lote.id, "pedidos": len(faltam), "criado": f"{datetime.now():%Y-%m-%d %H:%M:%S}"}
+                    lotes.append(pendente)
+                    self.salvar()
+                    self.diario.diga(f"{etapa}: lote {lote.id} enviado com {len(faltam)} pedidos ({modelo})", etapa=etapa_idx)
+                if pendente:
+                    abertos.append((etapa, pendente))
+            if not abertos:
+                return feitos
             while True:
-                b = cli.messages.batches.retrieve(pendente["id"])
-                c = b.request_counts
-                prontos = c.succeeded + c.errored + c.canceled + c.expired
-                self.diario.andamento(f"{etapa}: {prontos} de {pendente['pedidos']} prontos ({c.succeeded} ok, {c.errored} com erro)",
-                                      etapa=etapa_idx, feitos=prontos, total=pendente["pedidos"], sem_linha=b.processing_status != "ended")
-                if b.processing_status == "ended":
+                fim = True
+                partes, prontos, total = [], 0, 0
+                for etapa, pendente in abertos:
+                    b = cli.messages.batches.retrieve(pendente["id"])
+                    c = b.request_counts
+                    pr = c.succeeded + c.errored + c.canceled + c.expired
+                    prontos, total = prontos + pr, total + pendente["pedidos"]
+                    partes.append(f"{etapa} {pr}/{pendente['pedidos']}")
+                    pendente["terminou"] = b.processing_status == "ended"
+                    fim = fim and pendente["terminou"]
+                self.diario.andamento("lotes: " + " · ".join(partes), etapa=etapa_idx, feitos=prontos, total=total,
+                                      sem_linha=not fim)
+                if fim:
                     break
                 time.sleep(ESPERA)
-            with (self.pasta / f"{etapa}.jsonl").open("a", encoding="utf-8") as f:
-                for r in cli.messages.batches.results(pendente["id"]):
-                    reg = {"id": r.custom_id, "lote": pendente["id"], "tipo": r.result.type, "ok": False}
-                    if r.result.type == "succeeded":
-                        msg = r.result.message
-                        uso = msg.usage.model_dump() if msg.usage else {}
-                        reg["uso"] = uso
-                        reg["custo"] = _custo(modelo, uso)
-                        self.custo += reg["custo"]
-                        texto = next((x.text for x in msg.content if x.type == "text"), "")
-                        if msg.stop_reason in ("end_turn", "stop_sequence") and texto:
-                            try:
-                                reg["resposta"], reg["ok"] = json.loads(texto), True
-                            except json.JSONDecodeError:
-                                reg["erro"] = "JSON inválido"
-                        else:
-                            reg["erro"] = f"parou por {msg.stop_reason}"
-                    elif r.result.type == "errored":
-                        reg["erro"] = str(getattr(r.result.error, "error", r.result.error))[:300]
-                    f.write(json.dumps(reg, ensure_ascii=False) + "\n")
-                    if reg["ok"]:
-                        feitos[r.custom_id] = reg
+            for etapa, pendente in abertos:
+                self._baixar(etapa, modelo_de[etapa], pendente, feitos[etapa], etapa_idx, cli)
+
+    def _baixar(self, etapa, modelo, pendente, feitos, etapa_idx, cli):
+        with (self.pasta / f"{etapa}.jsonl").open("a", encoding="utf-8") as f:
+            for r in cli.messages.batches.results(pendente["id"]):
+                reg = {"id": r.custom_id, "lote": pendente["id"], "tipo": r.result.type, "ok": False}
+                if r.result.type == "succeeded":
+                    msg = r.result.message
+                    uso = msg.usage.model_dump() if msg.usage else {}
+                    reg["uso"], reg["custo"] = uso, _custo(modelo, uso)
+                    texto = next((x.text for x in msg.content if x.type == "text"), "")
+                    if msg.stop_reason in ("end_turn", "stop_sequence") and texto:
+                        try:
+                            reg["resposta"], reg["ok"] = json.loads(texto), True
+                        except json.JSONDecodeError:
+                            reg["erro"] = "JSON inválido"
                     else:
-                        self.diario.diga(f"{etapa}: {r.custom_id} sem resposta ({reg.get('erro') or r.result.type})",
-                                         nivel="aviso", etapa=etapa_idx)
-            pendente["baixado"] = True
-            self.salvar()
-        return feitos
+                        reg["erro"] = f"parou por {msg.stop_reason}"
+                elif r.result.type == "errored":
+                    reg["erro"] = str(getattr(r.result.error, "error", r.result.error))[:300]
+                f.write(json.dumps(reg, ensure_ascii=False) + "\n")
+                if reg["ok"]:
+                    feitos[r.custom_id] = reg
+                else:
+                    self.diario.diga(f"{etapa}: {r.custom_id} sem resposta ({reg.get('erro') or r.result.type})",
+                                     nivel="aviso", etapa=etapa_idx)
+        pendente["baixado"] = True
+        self.salvar()
 
 
 def _pedido(modelo: str, sistema: str, conteudo: str, schema: dict, effort: str) -> dict:
@@ -365,26 +412,39 @@ def _pedido(modelo: str, sistema: str, conteudo: str, schema: dict, effort: str)
             "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": schema}}}
 
 
-def escolher(tabela: list[dict], resp: dict[str, dict], piloto: int | None) -> list[dict]:
-    """Todos, ou o piloto: metade com divergência no cruzamento e metade sem, numa ordem estável."""
+def e_auto(resp: dict) -> bool:
+    return (resp.get("p01_e_auto") or "").strip().lower().startswith("sim")
+
+
+def escolher(tabela: list[dict], resp: dict[str, dict], piloto: int | None = None, desde: int | None = None) -> list[dict]:
+    """Os processos do escopo na ordem de prioridade: autos de infração primeiro, do ano mais antigo
+    do escopo para o mais novo; depois os demais. O piloto pega metade com divergência no
+    cruzamento e metade sem, entre os autos do escopo, numa ordem estável."""
+    ano = lambda p: int(p.get("ano") or 0)
+    escopo = [p for p in tabela if not desde or ano(p) >= desde]
+    r = lambda p: resp.get(p["processo_numeros"], {})
+    prioridade = lambda p: (not e_auto(r(p)), ano(p), tabela.index(p))
     if not piloto:
-        return tabela
+        return sorted(escopo, key=prioridade)
     chave = lambda p: hashlib.sha1(p["processo_numeros"].encode()).hexdigest()
-    div = lambda p: any(v == "sim" for c, v in resp.get(p["processo_numeros"], {}).items() if c.endswith("_diverge"))
-    com = sorted((p for p in tabela if div(p)), key=chave)[: piloto // 2]
-    sem = sorted((p for p in tabela if not div(p)), key=chave)[: piloto - len(com)]
-    return sorted(com + sem, key=lambda p: tabela.index(p))
+    div = lambda p: any(v == "sim" for c, v in r(p).items() if c.endswith("_diverge"))
+    autos = [p for p in escopo if e_auto(r(p))] or escopo
+    com = sorted((p for p in autos if div(p)), key=chave)[: piloto // 2]
+    sem = sorted((p for p in autos if not div(p)), key=chave)[: piloto - len(com)]
+    return sorted(com + sem, key=prioridade)
 
 
-def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome: str | None = None) -> int:
+def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome: str | None = None,
+          desde: int | None = None, orcamento: float | None = None) -> int:
     config.escolher_dados(pasta)
     da_caixa = config.CAIXAS / _pasta(origem)
     nome = nome or f"{'piloto' if piloto else 'caixa'}-{datetime.now():%Y-%m-%d-%H%M}"
     pasta_r = da_caixa / "modelo" / nome
     (pasta_r / "pacotes").mkdir(parents=True, exist_ok=True)
     diario = Diario("agamemnon", LOGS, tarefa=f"Respostas pelo modelo, caixa {origem}, rodada {nome} (sem ir ao SEI)",
-                    unidade="processos", etapas=ETAPAS, destino=str(pasta_r), sem_sinal_apos=600,
-                    config={"Leituras": f"{LEITOR} A (direta, médio) e B (inversa, alto)", "Revisão": f"{REVISOR}"})
+                    unidade="processos", etapas=ETAPAS, destino=str(pasta_r), sem_sinal_apos=900,
+                    config={"Leituras": f"{LEITOR} A (recente primeiro) e B (decisões primeiro)",
+                            "Revisão": f"{REVISOR} (reforçada) e {REVISOR_COMUM} (comum)"})
     rod = Rodada(pasta_r, diario)
     try:
         cli = cliente()
@@ -393,102 +453,139 @@ def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome
         diario.inicio(f"lendo {arq_t.name} e {arq_r.name}", etapa=0)
         resp = {l["processo_numeros"]: l for l in csv.DictReader(arq_r.open(encoding="utf-8-sig"), delimiter=";")}
         tabela = list(ler_tabela(arq_t))
-        if "processos" in rod.estado:
-            escolhidos = [p for p in tabela if p["processo_numeros"] in set(rod.estado["processos"])]
-        else:
-            escolhidos = escolher(tabela, resp, piloto)
+        if "processos" not in rod.estado:
+            escolhidos = escolher(tabela, resp, piloto, desde)
             rod.estado.update({"processos": [p["processo_numeros"] for p in escolhidos], "tabela": arq_t.name,
-                               "respostas": arq_r.name, "criada": f"{datetime.now():%Y-%m-%d %H:%M}"})
+                               "respostas": arq_r.name, "desde": desde, "criada": f"{datetime.now():%Y-%m-%d %H:%M}"})
             rod.salvar()
+        if orcamento is not None:
+            rod.estado["orcamento"] = orcamento
+            rod.salvar()
+        orcamento = rod.estado.get("orcamento")
+        por_num = {p["processo_numeros"]: p for p in tabela}
+        escolhidos = [por_num[k] for k in rod.estado["processos"] if k in por_num]
         total = len(escolhidos)
-        docs = config.OMNIUS_DADOS / "documentos"
-        sist_l = (config.AGENTE / "leitura.md").read_text(encoding="utf-8")
-        sist_r = sist_l + "\n\n# Revisão\n\n" + (config.AGENTE / "revisao.md").read_text(encoding="utf-8")
-        textos, pedidos = {}, {"a": {}, "b": {}}
-        resumo_pac = {"inteiros": 0, "cortados": 0, "em_trechos": 0, "sem_texto": 0, "caracteres": 0}
-        for i, p in enumerate(escolhidos, 1):
-            k = p["processo_numeros"]
-            for leitura, cfg in LEITURAS.items():
-                texto, res = pacotes.montar(p, docs, cfg["ordem"])
-                if leitura == "a":
-                    textos[k] = texto
-                    (pasta_r / "pacotes" / f"{k}.txt").write_text(texto, encoding="utf-8")
-                    for c in resumo_pac:
-                        resumo_pac[c] += res[c]
-                pedidos[leitura][k] = _pedido(LEITOR, sist_l, texto, SCHEMA_LEITURA, cfg["effort"])
-            diario.andamento(f"pacote de {p['processo']}", etapa=0, feitos=i, total=total, sem_linha=i != total)
-        diario.diga(f"{total} pacotes: {_milhar(resumo_pac['inteiros'])} documentos inteiros, {_milhar(resumo_pac['cortados'])} "
-                    f"cortados, {_milhar(resumo_pac['em_trechos'])} em trechos, {_milhar(resumo_pac['sem_texto'])} sem texto; "
-                    f"~{resumo_pac['caracteres'] / 3.6 / 1e6:.2f} M tokens por leitura", etapa=0, nivel="ok")
-
-        res = {}
-        for leitura in LEITURAS:
-            res[leitura] = {k: {**r, "resposta": por_pergunta(r["resposta"])}
-                            for k, r in rod.executar(f"leitura-{leitura}", LEITOR, pedidos[leitura], 1, cli).items()}
-        diario.diga(f"leituras: A {len(res['a'])} e B {len(res['b'])} de {total} · custo até aqui US$ {rod.custo:.2f}",
-                    etapa=1, nivel="ok", contadores={"custo US$": round(rod.custo, 2)})
-
-        itens, pedidos_r, ok = {}, {}, {"a": {}, "b": {}}
-        for p in escolhidos:
-            k = p["processo_numeros"]
-            tn = normal(textos[k])
-            seis = {re.sub(r"\D", "", d.get("sei") or "") for d in p["documentos"]} - {""}
-            la, lb = (res["a"].get(k) or {}).get("resposta"), (res["b"].get(k) or {}).get("resposta")
-            ok["a"][k] = {q: confere(r, tn, seis) for q, r in (la or {}).items()}
-            ok["b"][k] = {q: confere(r, tn, seis) for q, r in (lb or {}).items()}
-            itens[k] = itens_de_revisao(la, lb, resp.get(k, {}), ok["a"][k], ok["b"][k])
-            if itens[k] and (la or lb):
-                reforcada = any(i["reforcada"] for i in itens[k])
-                corpo = (textos[k] + "\n\n== ITENS PARA REVISÃO\n"
-                         + json.dumps([{c: v for c, v in i.items() if c != "texto"} | {"pergunta_texto": i["texto"]}
-                                       for i in itens[k]], ensure_ascii=False, indent=1))
-                pedidos_r[k] = _pedido(REVISOR, sist_r, corpo, SCHEMA_REVISAO, "high" if reforcada else "medium")
-        n_itens = sum(len(v) for v in itens.values())
-        n_ref = sum(i["reforcada"] for v in itens.values() for i in v)
-        evid_falha = sum(not v for lado in ok.values() for proc in lado.values() for v in proc.values())
-        diario.diga(f"revisão: {n_itens} itens em {len(pedidos_r)} processos ({n_ref} reforçados) · "
-                    f"evidências que não conferem: {evid_falha}", etapa=2, nivel="ok")
-
-        rev = rod.executar("revisao", REVISOR, pedidos_r, 3, cli) if pedidos_r else {}
-        linhas = [consolidar(p, (res["a"].get(p["processo_numeros"]) or {}).get("resposta"),
-                             (res["b"].get(p["processo_numeros"]) or {}).get("resposta"),
-                             (rev.get(p["processo_numeros"]) or {}).get("resposta"), itens[p["processo_numeros"]],
-                             resp.get(p["processo_numeros"], {}), nome) for p in escolhidos]
-        arq = pasta_r / f"modelo-respostas-{nome}.csv"
-        with arq.open("w", encoding="utf-8-sig", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=COLUNAS, delimiter=";", quoting=csv.QUOTE_ALL)
-            w.writeheader()
-            w.writerows(linhas)
-        resumo = resumir(linhas, itens, res, rev, total)
-        resumo["custo_usd"] = round(sum(r.get("custo", 0) for e in ("leitura-a", "leitura-b", "revisao")
-                                        for r in rod.resultados(e).values()), 4)
+        autos = sum(e_auto(resp.get(p["processo_numeros"], {})) for p in escolhidos)
+        diario.diga(f"{total} processos no escopo ({autos} autos de infração)" + (f", desde {desde}" if desde else "")
+                    + (f" · orçamento US$ {orcamento:.2f}" if orcamento else ""), etapa=0)
+        blocos = [escolhidos[i:i + BLOCO] for i in range(0, total, BLOCO)]
+        linhas, feitos_n = [], 0
+        for nb, bloco in enumerate(blocos, 1):
+            gasto = rod.gasto()
+            media = gasto / feitos_n if feitos_n else None
+            if orcamento and media and gasto + media * len(bloco) > orcamento and not rod.estado["lotes"].get(f"leitura-a-{nb}"):
+                diario.diga(f"PAROU antes do bloco {nb}: gasto US$ {gasto:.2f} + previsão US$ {media * len(bloco):.2f} passaria do "
+                            f"orçamento de US$ {orcamento:.2f}; {total - feitos_n} processos ficam para depois", nivel="aviso", etapa=4)
+                break
+            linhas += rodar_bloco(rod, cli, bloco, nb, len(blocos), resp, nome, diario)
+            feitos_n += len(bloco)
+            gravar(linhas, pasta_r / f"modelo-respostas-{nome}.csv")
+            diario.andamento(f"bloco {nb} de {len(blocos)} pronto · gasto US$ {rod.gasto():.2f}", etapa=4,
+                             feitos=feitos_n, total=total, contadores={"custo US$": round(rod.gasto(), 2)})
+        resumo = resumir(linhas, pasta_r)
+        resumo["custo_usd"] = round(rod.gasto(), 4)
         (pasta_r / "resumo.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=1), encoding="utf-8")
         for n, q in resumo["perguntas"].items():
-            diario.diga(f"p{n} {TEXTO_PERGUNTA.get(n, '')}: {q['respondidas']} respondidas · A=B {q['a_igual_b']} · "
-                        f"revisadas {q['revisadas']} · concorda com a referência {q['concorda_ref']}/{q['com_ref']}"
+            diario.diga(f"p{n} {TEXTO_PERGUNTA.get(n, '')}: {q['respondidas']} respondidas · revisadas {q['revisadas']} · "
+                        f"concorda com a referência {q['concorda_ref']}/{q['com_ref']}"
                         + (f" · GAIJUL corrigido {q['corrige_gaijul']}" if q["corrige_gaijul"] else ""), etapa=4)
     except BaseException as e:
         diario.fim(f"interrompido: {type(e).__name__}: {str(e)[:200]}", ok=False)
         raise
-    diario.fim(f"CONCLUÍDO: {total} processos · custo US$ {resumo['custo_usd']:.2f} · {arq}", etapa=4, feitos=total, total=total,
+    diario.fim(f"CONCLUÍDO: {len(linhas)} de {total} processos · custo US$ {resumo['custo_usd']:.2f} · "
+               f"{pasta_r / f'modelo-respostas-{nome}.csv'}", etapa=4, feitos=len(linhas), total=total,
                contadores={"custo US$": resumo["custo_usd"]})
     return 0
 
 
-def resumir(linhas: list[dict], itens: dict, res: dict, rev: dict, total: int) -> dict:
+def rodar_bloco(rod: Rodada, cli, bloco: list[dict], nb: int, nblocos: int, resp: dict, nome: str, diario: Diario) -> list[dict]:
+    docs = config.OMNIUS_DADOS / "documentos"
+    sist_l = (config.AGENTE / "leitura.md").read_text(encoding="utf-8")
+    sist_r = sist_l + "\n\n# Revisão\n\n" + (config.AGENTE / "revisao.md").read_text(encoding="utf-8")
+    textos, pedidos = {}, {"a": {}, "b": {}}
+    for i, p in enumerate(bloco, 1):
+        k = p["processo_numeros"]
+        for leitura, cfg in LEITURAS.items():
+            texto, _ = pacotes.montar(p, docs, cfg["ordem"])
+            if leitura == "a":
+                textos[k] = Texto(texto)
+                (rod.pasta / "pacotes" / f"{k}.txt").write_text(texto, encoding="utf-8")
+            pedidos[leitura][k] = _pedido(LEITOR, sist_l, texto, SCHEMA_LEITURA, cfg["effort"])
+        diario.andamento(f"bloco {nb}/{nblocos}: pacote de {p['processo']}", etapa=0, feitos=i, total=len(bloco),
+                         sem_linha=i != len(bloco))
+    tokens = sum(len(t.normal) for t in textos.values()) / 3.6
+    diario.diga(f"bloco {nb}/{nblocos}: {len(bloco)} pacotes, ~{tokens / 1e6:.2f} M tokens por leitura", etapa=0)
+
+    lidos = rod.executar([(f"leitura-{l}-{nb}", LEITOR, pedidos[l]) for l in LEITURAS], 1, cli)
+    res = {l: {k: por_pergunta(r["resposta"]) for k, r in lidos[f"leitura-{l}-{nb}"].items()} for l in LEITURAS}
+    diario.diga(f"bloco {nb}: leituras A {len(res['a'])} e B {len(res['b'])} de {len(bloco)} · gasto US$ {rod.gasto():.2f}",
+                etapa=1, nivel="ok", contadores={"custo US$": round(rod.gasto(), 2)})
+
+    itens, pedidos_r = {}, {"opus": {}, "sonnet": {}}
+    falhas = 0
+    for p in bloco:
+        k = p["processo_numeros"]
+        seis = {re.sub(r"\D", "", d.get("sei") or "") for d in p["documentos"]} - {""}
+        la, lb = res["a"].get(k), res["b"].get(k)
+        ok_a = {q: confere(r, textos[k], seis) for q, r in (la or {}).items()}
+        ok_b = {q: confere(r, textos[k], seis) for q, r in (lb or {}).items()}
+        falhas += sum(not v for v in [*ok_a.values(), *ok_b.values()])
+        itens[k] = itens_de_revisao(la, lb, resp.get(k, {}), ok_a, ok_b)
+        if not itens[k] or not (la or lb):
+            continue
+        for grupo, sel in (("opus", [i for i in itens[k] if i["reforcada"]]), ("sonnet", [i for i in itens[k] if not i["reforcada"]])):
+            if not sel:
+                continue
+            citados = {s for i in sel for lado in ("leitura_a", "leitura_b") for s in ((i[lado] or {}).get("sei") or [])}
+            foco = pacotes.foco_de([i["pergunta"] for i in sel], citados)
+            pacote, _ = pacotes.montar(p, docs, "recente", foco)
+            corpo = (pacote + "\n\n== ITENS PARA REVISÃO\n"
+                     + json.dumps([{c: v for c, v in i.items() if c not in ("texto", "reforcada", "julgamento")}
+                                   | {"pergunta_texto": i["texto"],
+                                      "regra": "julgamento: a decisão assinada no SEI prevalece sobre o GAIJUL" if i["julgamento"]
+                                      else ("reforçada: mantenha o GAIJUL salvo evidência literal e conclusiva" if i["reforcada"]
+                                            else "comum")}
+                                   for i in sel], ensure_ascii=False, indent=1))
+            modelo, effort = (REVISOR, "high") if grupo == "opus" else (REVISOR_COMUM, "medium")
+            pedidos_r[grupo][k] = _pedido(modelo, sist_r, corpo, SCHEMA_REVISAO, effort)
+    n_itens = sum(len(v) for v in itens.values())
+    n_ref = sum(i["reforcada"] for v in itens.values() for i in v)
+    diario.diga(f"bloco {nb}: revisão de {n_itens} itens ({n_ref} reforçados) · Opus {len(pedidos_r['opus'])} e Sonnet "
+                f"{len(pedidos_r['sonnet'])} processos · evidências que não conferem: {falhas}", etapa=2, nivel="ok")
+
+    trabalhos = [(f"revisao-{g}-{nb}", REVISOR if g == "opus" else REVISOR_COMUM, pedidos_r[g]) for g in ("opus", "sonnet")
+                 if pedidos_r[g]]
+    rev = rod.executar(trabalhos, 3, cli) if trabalhos else {}
+    revisados: dict[str, dict[str, dict]] = {}
+    for etapa, regs in rev.items():
+        for k, r in regs.items():
+            for i in r["resposta"].get("itens", []):
+                revisados.setdefault(k, {})[i["pergunta"]] = i
+    return [consolidar(p, res["a"].get(p["processo_numeros"]), res["b"].get(p["processo_numeros"]),
+                       revisados.get(p["processo_numeros"], {}), itens[p["processo_numeros"]],
+                       resp.get(p["processo_numeros"], {}), nome) for p in bloco]
+
+
+def gravar(linhas: list[dict], arq: Path) -> None:
+    with arq.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=COLUNAS, delimiter=";", quoting=csv.QUOTE_ALL)
+        w.writeheader()
+        w.writerows(linhas)
+
+
+def resumir(linhas: list[dict], pasta: Path) -> dict:
     perguntas = {}
     for n in NUMS:
         k = f"p{n}"
-        iguais = sum(1 for p in linhas if (a := (res["a"].get(p["processo_numeros"]) or {}).get("resposta"))
-                     and (b := (res["b"].get(p["processo_numeros"]) or {}).get("resposta"))
-                     and concordam(n, a[k]["valor"], b[k]["valor"]))
-        decisoes = [i["decisao"] for r in rev.values() for i in r.get("resposta", {}).get("itens", []) if i["pergunta"] == k]
+        decisoes = [l[f"{k}_revisao"] for l in linhas if l[f"{k}_revisao"]]
         perguntas[n] = {"respondidas": sum(1 for l in linhas if l[f"{k}_valor"]),
-                        "a_igual_b": iguais, "revisadas": sum(1 for v in itens.values() for i in v if i["pergunta"] == k),
+                        "revisadas": sum(1 for l in linhas if l[f"{k}_fonte"].startswith("revisão")),
                         "com_ref": sum(1 for l in linhas if l[f"{k}_concorda_referencia"]),
                         "concorda_ref": sum(1 for l in linhas if l[f"{k}_concorda_referencia"] == "sim"),
                         "corrige_gaijul": decisoes.count("corrige_gaijul"), "decisoes": {d: decisoes.count(d) for d in set(decisoes)}}
-    return {"processos": total, "leituras": {k: len(v) for k, v in res.items()}, "revisoes": len(rev), "perguntas": perguntas}
+    custos = {arq.stem: round(sum(json.loads(l).get("custo", 0) for l in arq.read_text(encoding="utf-8").splitlines()), 4)
+              for arq in sorted(pasta.glob("*.jsonl"))}
+    return {"processos": len(linhas), "custo_por_etapa": custos, "perguntas": perguntas}
 
 
 def main(args: list[str]) -> int:
@@ -496,7 +593,7 @@ def main(args: list[str]) -> int:
         print(__doc__)
         return 0
     opc = {}
-    for nome in ("--pasta", "--piloto", "--rodada"):
+    for nome in ("--pasta", "--piloto", "--rodada", "--desde", "--orcamento"):
         if nome in args:
             i = args.index(nome)
             opc[nome], args = args[i + 1], args[:i] + args[i + 2:]
@@ -504,7 +601,9 @@ def main(args: list[str]) -> int:
     args = [a for a in args if a != "--todos"]
     if not todos and "--piloto" not in opc and "--rodada" not in opc:
         raise SystemExit("diga --piloto N, --todos ou --rodada <nome> (para retomar)")
-    return rodar(args[0], opc.get("--pasta"), int(opc["--piloto"]) if "--piloto" in opc else None, opc.get("--rodada"))
+    return rodar(args[0], opc.get("--pasta"), int(opc["--piloto"]) if "--piloto" in opc else None, opc.get("--rodada"),
+                 int(opc["--desde"]) if "--desde" in opc else None,
+                 float(opc["--orcamento"]) if "--orcamento" in opc else None)
 
 
 if __name__ == "__main__":

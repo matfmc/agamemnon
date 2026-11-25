@@ -8,14 +8,16 @@ def _proc(tmp_path):
     (docs / "1.txt").write_text("AUTO DE INFRAÇÃO nº 123456-B lavrado em 10/01/2020 contra Fulano.", encoding="utf-8")
     (docs / "2.txt").write_text("x" * 5000 + " foi reconhecida a prescrição intercorrente " + "y" * 5000, encoding="utf-8")
     (docs / "3.txt").write_text("texto secreto que não devia aparecer", encoding="utf-8")
-    (docs / "4.txt").write_text("Despacho final: arquive-se.", encoding="utf-8")
+    (docs / "4.txt").write_text("Decisão de julgamento: homologo o auto de infração.", encoding="utf-8")
+    (docs / "5.txt").write_text("Despacho final: arquive-se.", encoding="utf-8")
     velho = r"C:\Users\Fulano\Desktop\Agamemnon-dados\omnius\documentos\99999000001202600"
-    d = lambda o, sei, tit, sit="baixado", tipo="DOCUMENTO": {
-        "ordem": str(o), "sei": sei, "tipo": tipo, "titulo": tit, "data": "2020-01-10", "unidade": "UC-X",
+    d = lambda o, sei, tit, sit="baixado": {
+        "ordem": str(o), "sei": sei, "tipo": "DOCUMENTO", "titulo": tit, "data": "2020-01-10", "unidade": "UC-X",
         "situacao": sit, "inacessivel_por": "", "texto": f"{velho}\\{o}.txt"}
     return {"processo": "99999.000001/2026-00", "processo_numeros": "99999000001202600", "tipo_processo": "Auto de Infração",
             "documentos": [d(1, "1000001", "Auto de Infração 123456-B"), d(2, "1000002", "Memorando 5"),
-                           d(3, "1000003", "Parecer 9", sit="NÃO OBTEVE ACESSO"), d(4, "1000004", "Despacho 7")],
+                           d(3, "1000003", "Parecer 9", sit="NÃO OBTEVE ACESSO"), d(4, "1000004", "Decisão de Julgamento 3"),
+                           d(5, "1000005", "Despacho 7")],
             "andamentos": [{"data_hora": "2020-01-10 10:00", "unidade": "UC-X", "descricao": "Processo recebido"}]}, \
         tmp_path / "omnius" / "documentos"
 
@@ -26,10 +28,24 @@ def test_pacote_inteiro_trechos_e_sem_inacessivel(tmp_path):
     assert "AUTO DE INFRAÇÃO nº 123456-B" in texto and "· INTEIRO" in texto
     assert "SÓ TRECHOS" in texto and "prescrição intercorrente" in texto and "x" * 2000 not in texto
     assert "texto secreto" not in texto and "Parecer 9" not in texto     # sem acesso não entra
-    assert "arquive-se" in texto                                         # último documento vai inteiro
-    assert res["fora"] == 1 and res["inteiros"] == 2 and res["em_trechos"] == 1
-    inverso, _ = pacotes.montar(proc, docs, "inversa")
-    assert inverso.index("arquive-se") < inverso.index("123456-B lavrado")
+    assert res["fora"] == 1 and res["inteiros"] == 3 and res["em_trechos"] == 1
+    assert texto.index("arquive-se") < texto.index("homologo") < texto.index("123456-B lavrado")   # recente primeiro
+    prior, _ = pacotes.montar(proc, docs, "prioridade")
+    assert prior.index("homologo") < prior.index("arquive-se")           # decisão antes dos demais
+    direta, _ = pacotes.montar(proc, docs, "direta")
+    assert direta.index("123456-B lavrado") < direta.index("arquive-se")
+
+
+def test_pacote_da_revisao_so_traz_o_que_importa(tmp_path):
+    proc, docs = _proc(tmp_path)
+    foco = pacotes.foco_de(["p11"], set())
+    texto, _ = pacotes.montar(proc, docs, "recente", foco)
+    assert "homologo" in texto and "arquive-se" in texto                # decisão pelo título; último sempre
+    assert "123456-B lavrado" not in texto and "Auto de Infração 123456-B" in texto   # só no índice
+    citado, _ = pacotes.montar(proc, docs, "recente", pacotes.foco_de(["p11"], {"1000001"}))
+    assert "123456-B lavrado" in citado                                 # citado pela leitura volta inteiro
+    prescr, _ = pacotes.montar(proc, docs, "recente", pacotes.foco_de(["p10"], set()))
+    assert "prescrição intercorrente" in prescr and "x" * 2000 not in prescr
 
 
 def test_valores_e_concordancia():
@@ -44,15 +60,16 @@ def test_valores_e_concordancia():
     assert lote.concordam("09", "um resumo", "outro") is None
 
 
-def test_evidencia_confere(tmp_path):
+def test_evidencia_confere_com_tolerancia(tmp_path):
     proc, docs = _proc(tmp_path)
     texto, _ = pacotes.montar(proc, docs)
-    tn = lote.normal(texto)
+    t = lote.Texto(texto)
     r = {"valor": "123456-B", "sei": ["1000001"], "evidencia": "AUTO DE INFRAÇÃO   nº 123456-B", "confianca": "alta"}
-    assert lote.confere(r, tn, {"1000001"})
-    assert not lote.confere({**r, "evidencia": "auto nº 999"}, tn, {"1000001"})
-    assert not lote.confere({**r, "sei": ["5555555"]}, tn, {"1000001"})
-    assert lote.confere({**r, "valor": "", "evidencia": ""}, tn, set())
+    assert lote.confere(r, t, {"1000001"})
+    assert lote.confere({**r, "evidencia": "Decisão de julgamento: homologo o auto de infracao!"}, t, {"1000001"})
+    assert not lote.confere({**r, "evidencia": "auto nº 999 cancelado por decisão da presidência"}, t, {"1000001"})
+    assert not lote.confere({**r, "sei": ["5555555"]}, t, {"1000001"})
+    assert lote.confere({**r, "valor": "", "evidencia": ""}, t, set())
 
 
 def _r(valor, conf="alta"):
@@ -60,13 +77,16 @@ def _r(valor, conf="alta"):
 
 
 def test_revisao_reforcada_quando_diverge_do_gaijul():
-    a = {f"p{n}": _r("") for n in lote.NUMS} | {"p03": _r("não"), "p02": _r("123456-B")}
-    b = {f"p{n}": _r("") for n in lote.NUMS} | {"p03": _r("não"), "p02": _r("123456-B")}
-    resp = {"p03_embargo": "sim", "p03_fonte": "gaijul", "p02_numero_ai": "123456-B", "p02_fonte": "gaijul"}
+    a = {f"p{n}": _r("") for n in lote.NUMS} | {"p03": _r("não"), "p02": _r("123456-B"), "p11": _r("HOMOLOGADO")}
+    b = dict(a)
+    resp = {"p03_embargo": "sim", "p03_fonte": "gaijul", "p02_numero_ai": "123456-B", "p02_fonte": "gaijul",
+            "p11_decisao_1a": "sem julgamento registrado", "p11_fonte": "gaijul"}
     itens = lote.itens_de_revisao(a, b, resp, {}, {})
     p03 = next(i for i in itens if i["pergunta"] == "p03")
     assert p03["reforcada"] and "GAIJUL" in p03["motivo"] and p03["referencia"]["fonte"] == "GAIJUL"
     assert not any(i["pergunta"] == "p02" for i in itens)       # concorda com o GAIJUL: não revisa
+    p11 = next(i for i in itens if i["pergunta"] == "p11")
+    assert p11["reforcada"] and p11["julgamento"]
 
 
 def test_revisao_quando_leituras_discordam_e_consolidacao():
@@ -74,21 +94,27 @@ def test_revisao_quando_leituras_discordam_e_consolidacao():
     b = {f"p{n}": _r("") for n in lote.NUMS} | {"p17": _r("não")}
     itens = lote.itens_de_revisao(a, b, {}, {}, {})
     assert [i["pergunta"] for i in itens] == ["p17"] and not itens[0]["reforcada"]
-    rev = {"itens": [{"pergunta": "p17", "valor": "sim", "detalhe": "", "sei": ["1000002"], "evidencia": "Relatório",
-                      "confianca": "alta", "decisao": "leitura_a", "motivo": "há o relatório"}]}
-    linha = lote.consolidar({"processo": "99999.000001/2026-00", "processo_numeros": "99999000001202600"},
+    rev = {"p17": {"pergunta": "p17", "valor": "sim", "detalhe": "", "sei": ["1000002"], "evidencia": "Relatório",
+                   "confianca": "alta", "decisao": "leitura_a", "motivo": "há o relatório"}}
+    linha = lote.consolidar({"processo": "99999.000001/2026-00", "processo_numeros": "99999000001202600", "ano": "2026"},
                             a, b, rev, itens, {}, "piloto")
-    assert linha["p17_valor"] == "sim" and linha["p17_fonte"] == "revisão (Opus)" and linha["p17_revisao"] == "leitura_a"
+    assert linha["p17_valor"] == "sim" and linha["p17_fonte"] == "revisão (Sonnet)" and linha["p17_revisao"] == "leitura_a"
     assert set(lote.COLUNAS) == set(linha)
 
 
-def test_piloto_metade_com_divergencia():
-    tabela = [{"processo_numeros": f"9999900000{i:02d}202600"} for i in range(30)]
-    resp = {p["processo_numeros"]: {"p03_diverge": "sim" if i < 8 else ""} for i, p in enumerate(tabela)}
-    escolhidos = lote.escolher(tabela, resp, 10)
-    assert len(escolhidos) == 10
-    assert sum(resp[p["processo_numeros"]]["p03_diverge"] == "sim" for p in escolhidos) == 5
-    assert escolhidos == lote.escolher(tabela, resp, 10)          # estável
+def test_escolha_por_prioridade_e_ano():
+    tabela = [{"processo_numeros": f"9999900000{i:02d}2026{i:02d}", "ano": str(2018 + i % 8)} for i in range(32)]
+    resp = {p["processo_numeros"]: {"p01_e_auto": "sim" if i % 3 else "não", "p03_diverge": "sim" if i < 10 else ""}
+            for i, p in enumerate(tabela)}
+    todos = lote.escolher(tabela, resp, desde=2022)
+    assert all(int(p["ano"]) >= 2022 for p in todos)
+    autos = [lote.e_auto(resp[p["processo_numeros"]]) for p in todos]
+    assert autos == sorted(autos, reverse=True)                  # autos primeiro
+    anos_autos = [int(p["ano"]) for p in todos if lote.e_auto(resp[p["processo_numeros"]])]
+    assert anos_autos == sorted(anos_autos)                      # do ano mais antigo do escopo ao mais novo
+    piloto = lote.escolher(tabela, resp, 6, 2022)
+    assert len(piloto) == 6 and all(lote.e_auto(resp[p["processo_numeros"]]) for p in piloto)
+    assert piloto == lote.escolher(tabela, resp, 6, 2022)        # estável
 
 
 def test_por_pergunta_preenche_o_que_faltou():
