@@ -135,6 +135,10 @@ o processo, com os documentos (e o link para o arquivo baixado e o texto), os an
 resumo. É só leitura, e tem os mesmos dados pessoais da tabela. Depois de gerar uma tabela
 nova, rode de novo para a página acompanhar.
 
+O catálogo grava o caminho absoluto de cada arquivo na máquina da coleta. Ao gerar a página, o
+caminho até `omnius\documentos\` é trocado pela pasta de salvamento atual, então os links
+continuam abrindo depois de mover a pasta para outro disco ou outra máquina.
+
 Se a caixa tiver `respostas-*.csv` (abaixo), a página lê o mais recente: a lista ganha, logo
 depois do processo, uma coluna por pergunta já respondida, na ordem do formulário, com `≠` onde
 GAIJUL e SEI não batem; a coluna do processo fica parada ao rolar para o lado. As perguntas que

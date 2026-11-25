@@ -59,3 +59,19 @@ def test_lista_marca_a_divergencia():
     assert [c["k"] for c in colunas] == ["p02_numero_ai"]
     assert visualizador._na_lista(colunas, resp["1"]) == {"p02_numero_ai": "12345-B", "p02_numero_ai_dv": 1}
     assert visualizador._na_lista(colunas, resp["2"]) == {"p02_numero_ai": "67890-B"}
+
+
+def test_reloca_o_caminho_dos_documentos_para_a_pasta_atual(tmp_path):
+    atual = tmp_path / "dados" / "omnius" / "documentos"
+    velho = r"C:\Users\Fulano\Desktop\Agamemnon-dados\omnius\documentos\99999000001202600\001-1000001.pdf"
+    assert visualizador.relocar(velho, atual) == str(atual / "99999000001202600" / "001-1000001.pdf")
+    assert visualizador.relocar("", atual) == ""
+    assert visualizador.relocar(r"C:\outro\lugar.pdf", atual) == r"C:\outro\lugar.pdf"   # fora do padrão, fica
+    assert visualizador.relocar(velho, None) == velho
+
+    linha = {"processo_numeros": "99999000001202600", "documentos": [{"arquivo": velho, "texto": velho[:-3] + "txt"}]}
+    destino = tmp_path / "visualizador"
+    visualizador.gerar([linha], destino, "Caixa Fictícia", "tabela.csv", documentos=atual)
+    um = (destino / "p" / "99999000001202600.js").read_text(encoding="utf-8")
+    proc = json.loads(um.removeprefix("AGAMEMNON_PROCESSO(").rstrip().removesuffix(");"))
+    assert proc["documentos"][0]["texto"] == str(atual / "99999000001202600" / "001-1000001.txt")

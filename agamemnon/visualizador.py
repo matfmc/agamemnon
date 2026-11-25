@@ -65,15 +65,40 @@ def _na_lista(colunas: list[dict], r: dict) -> dict:
     return saida
 
 
+def relocar(caminho: str, documentos: Path | None) -> str:
+    """O catálogo grava o caminho absoluto do arquivo na máquina da coleta. Se a pasta de
+    salvamento mudou de lugar (outra máquina, outro disco), o link da página apontaria para o
+    lugar antigo: troca tudo até `omnius\\documentos\\` pela pasta de documentos atual."""
+    if not caminho or documentos is None:
+        return caminho
+    marca = "omnius/documentos/"
+    pos = caminho.replace("\\", "/").lower().rfind(marca)
+    if pos < 0:
+        return caminho
+    resto = caminho[pos + len(marca):].replace("\\", "/")
+    return str(documentos.joinpath(*resto.split("/")))
+
+
+def _relocar_docs(l: dict, documentos: Path | None) -> dict:
+    if documentos is None or not isinstance(l.get("documentos"), list):
+        return l
+    docs = [{**d, **{c: relocar(d[c], documentos) for c in ("arquivo", "texto") if isinstance(d.get(c), str)}}
+            for d in l["documentos"]]
+    return {**l, "documentos": docs}
+
+
 def _js(chamada: str, dados, fecho: str) -> str:
     return chamada + json.dumps(dados, ensure_ascii=False, separators=(",", ":")) + fecho + "\n"
 
 
 def gerar(linhas: list[dict], destino: Path, origem: str, tabela: str, ao_gravar=None,
-          resp: dict[str, dict] | None = None, arquivo_respostas: str = "") -> Path:
+          resp: dict[str, dict] | None = None, arquivo_respostas: str = "",
+          documentos: Path | None = None) -> Path:
     """Grava a página e os dados em `destino`. `linhas` são as da tabela, com o JSON já lido;
-    `resp`, se houver, são as linhas do `respostas-*.csv` por processo (só dígitos)."""
+    `resp`, se houver, são as linhas do `respostas-*.csv` por processo (só dígitos);
+    `documentos`, se houver, é a pasta atual dos documentos baixados (ver `relocar`)."""
     resp = resp or {}
+    linhas = [_relocar_docs(l, documentos) for l in linhas]
     por_processo = destino / "p"
     por_processo.mkdir(parents=True, exist_ok=True)
     nomes = set()
@@ -132,7 +157,7 @@ def rodar(origem: str, pasta: str | None = None, abrir: bool = False) -> int:
             diario.diga("sem respostas-*.csv na caixa: a página sai sem o bloco Respostas", nivel="aviso", etapa=0)
         pagina = gerar(linhas, destino, origem, arq.name, lambda i, l: diario.andamento(
             f"gravando {l['processo']}", etapa=1, feitos=i, total=len(linhas), sem_linha=bool(i % 200 and i != len(linhas))),
-            resp, arq_resp.name if arq_resp else "")
+            resp, arq_resp.name if arq_resp else "", config.OMNIUS_DADOS / "documentos")
     except BaseException as e:
         diario.fim(f"interrompido: {type(e).__name__}", ok=False)
         raise
