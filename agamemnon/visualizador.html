@@ -756,12 +756,19 @@ function lerHash() {
 // ---------- detalhe de um processo
 let aberto = "", aba = "documentos", atual = null;
 const carregados = {};
-window.AGAMEMNON_PROCESSO = dados => { carregados[dados.processo_numeros] = dados; if (dados.processo_numeros === aberto) { atual = dados; filtroDoc(); desenhar(); } };
+window.AGAMEMNON_PROCESSO = dados => { carregados[dados.processo_numeros] = dados; if (dados.processo_numeros === aberto) { atual = dados; filtroDoc(); desenhar(); voltarRolagem(); } };
+
+// a rolagem de cada aba, por processo, para voltar onde parou ao trocar de aba ou reabrir o processo
+// (fica na memória da página; recarregar volta ao topo)
+const rolagem = {}, filtrosResp = {};
+function guardarRolagem() { if (aberto && atual) rolagem[aberto + "|" + aba] = $("d-corpo").scrollTop; }
+function voltarRolagem() { $("d-corpo").scrollTop = rolagem[aberto + "|" + aba] || 0; }
 
 function abrir(numero) {
   const p = porNumero[numero];
   if (!p) return;
-  aberto = numero; atual = carregados[numero] || null; filtroResp = "";
+  guardarRolagem();
+  aberto = numero; atual = carregados[numero] || null; filtroResp = filtrosResp[numero] || "";
   $("detalhe").classList.add("aberto");
   $("d-proc").textContent = p.processo;
   $("d-tipo").textContent = p.tipo_processo;
@@ -774,7 +781,7 @@ function abrir(numero) {
   gravarHash();
   document.querySelectorAll("#lista tr.aberto").forEach(t => t.classList.remove("aberto"));
   document.querySelector(`#lista tr[data-n="${numero}"]`)?.classList.add("aberto");
-  if (atual) { filtroDoc(); desenhar(); }
+  if (atual) { filtroDoc(); desenhar(); voltarRolagem(); }
   else {
     $("d-corpo").innerHTML = '<div class="vazio">Carregando…</div>';
     const s = document.createElement("script");
@@ -784,7 +791,7 @@ function abrir(numero) {
   }
 }
 
-function fechar() { aberto = ""; $("detalhe").classList.remove("aberto"); gravarHash();
+function fechar() { guardarRolagem(); aberto = ""; $("detalhe").classList.remove("aberto"); gravarHash();
   document.querySelectorAll("#lista tr.aberto").forEach(t => t.classList.remove("aberto")); }
 
 function filtroDoc() {
@@ -1258,7 +1265,8 @@ document.onkeydown = e => {
   if (e.key !== "Escape") return;
   if (!$("menu").hidden) fecharMenu(); else if (!$("cruz").hidden) $("cruz").hidden = true; else if (aberto) fechar();
 };
-document.querySelector(".abas").onclick = e => { const a = e.target.dataset?.aba; if (a) { aba = a; $("d-busca").value = ""; desenhar(); } };
+document.querySelector(".abas").onclick = e => { const a = e.target.dataset?.aba;
+  if (a && a !== aba) { guardarRolagem(); aba = a; $("d-busca").value = ""; desenhar(); voltarRolagem(); } };
 $("d-busca").oninput = desenhar; $("d-sit").onchange = desenhar;
 $("d-corpo").addEventListener("change", e => {
   const t = e.target, rq = t.dataset?.rq;
@@ -1277,7 +1285,7 @@ $("d-corpo").addEventListener("change", e => {
 });
 $("b-rev").onclick = cliqueRev;
 window.addEventListener("beforeunload", e => { if (pendente && pasta && permissao === "granted") { e.preventDefault(); e.returnValue = ""; } });
-$("d-corpo").onclick = e => { const b = e.target.closest("[data-fr]"); if (b) { filtroResp = b.dataset.fr; desenhar(); $("d-corpo").scrollTop = 0; } };
+$("d-corpo").onclick = e => { const b = e.target.closest("[data-fr]"); if (b) { filtroResp = filtrosResp[aberto] = b.dataset.fr; desenhar(); $("d-corpo").scrollTop = 0; } };
 
 // CSV do que está na lista: colunas visíveis, na ordem e com os filtros de agora (só no navegador)
 function exportar() {
