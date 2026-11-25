@@ -37,6 +37,8 @@ td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:no
 td.d { white-space:nowrap; font-variant-numeric:tabular-nums; }
 td.mono { font-family:Consolas, monospace; white-space:nowrap; }
 td.resp { white-space:nowrap; }
+/* texto longo numa linha só, cortado (inteiro na dica), para a lista ficar compacta */
+td.curto { white-space:nowrap; max-width:260px; overflow:hidden; text-overflow:ellipsis; }
 td.resp > span.v { display:inline-block; max-width:230px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
 /* a coluna do processo fica parada enquanto a lista rola para o lado */
 #lista th:first-child, #lista td:first-child { position:sticky; left:0; box-shadow:1px 0 0 var(--linha); }
@@ -184,12 +186,12 @@ const RESP = (A.colunas_respostas || []).map(c => ({k: c.k, t: `${Number(c.n)} �
 const CONF = A.modelo ? [{k: "conf", t: "Confiab.", n: 1, conf: 1,
   dica: "Nota de 0 a 100 das respostas do modelo neste processo (veja a Legenda). Vazia: o modelo ainda não leu."}] : [];
 const COLS = [
-  {k: "processo", t: "Processo", c: "mono"}, ...CONF, ...RESP, {k: "ano", t: "Ano", n: 1, cru: 1}, {k: "tipo_processo", t: "Tipo do processo"},
+  {k: "processo", t: "Processo", c: "mono"}, ...CONF, ...RESP, {k: "ano", t: "Ano", n: 1, cru: 1}, {k: "tipo_processo", t: "Tipo do processo", c: "curto"},
   {k: "qtd_documentos", t: "Docs", n: 1}, {k: "data_primeiro_documento", t: "1º documento", d: 1},
   {k: "data_ultimo_documento", t: "Último documento", d: 1}, {k: "inacessiveis", t: "Inacessíveis", n: 1},
   {k: "pdf_para_ocr", t: "PDF p/ OCR", n: 1}, {k: "paginas_pdf", t: "Páginas", n: 1}, {k: "tamanho_mb", t: "MB", n: 1},
   {k: "qtd_andamentos", t: "Andamentos", n: 1}, {k: "data_ultimo_andamento", t: "Último andamento", d: 1},
-  {k: "dias_sem_andamento", t: "Dias parado", n: 1}, {k: "unidade_ultimo_andamento", t: "Unidade do último andamento"}];
+  {k: "dias_sem_andamento", t: "Dias parado", n: 1}, {k: "unidade_ultimo_andamento", t: "Unidade do último andamento", c: "curto"}];
 const NUMERICA = Object.fromEntries(COLS.map(c => [c.k, !!c.n]));
 const estado = {busca: "", ano: "", tipo: "", modelo: "", ordem: "processo", desc: false};
 const FILTRO_MODELO = {com: p => p.modelo, sem: p => !p.modelo, nc: p => p.modelo_nc > 0, cg: p => p.modelo_cg > 0,
@@ -237,7 +239,7 @@ function celula(c, p) {
     : `<td class="conf" title="${(p.conf_n || []).map((x, i) => x + " " + ["alta", "média", "baixa", "indeterminada"][i]).join(" · ")}">${barra(p.conf_n || [])}<b>${v}</b></td>`;
   if (c.d) return `<td class="d">${data(v)}</td>`;
   if (c.n) return `<td class="n">${c.cru ? esc(v) : (Number(v) ? num(v) : '<span class="fraco">' + esc(v) + "</span>")}</td>`;
-  return `<td class="${c.c || ""}">${esc(v)}</td>`;
+  return `<td class="${c.c || ""}"${c.c === "curto" ? ` title="${esc(v)}"` : ""}>${esc(v)}</td>`;
 }
 
 function listar() {
