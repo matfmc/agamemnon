@@ -152,6 +152,28 @@ def test_sinais_de_confianca_origem_e_nota():
     assert sem["p02_numero_ai_f"] == "gaijul" and "modelo" not in sem and "conf" not in sem
 
 
+def test_revisao_entra_na_pagina_e_json_quebrado_para(tmp_path):
+    import pytest
+    arq = tmp_path / "revisao" / "revisao.json"
+    assert visualizador.ler_revisao(arq) == {}   # ainda não revisado
+    arq.parent.mkdir()
+    rev = {"versao": 1, "caixa": "Caixa Fictícia", "processos": {"99999000001202600": {
+        "processo": "99999.000001/2026-00", "conferido": True, "obs": "conferir o AR",
+        "celulas": {"p02_numero_ai": {"valor": "12345-B", "original": "", "em": "2026-01-01 10:00:00"}},
+        "em": "2026-01-01 10:00:00"}}}
+    arq.write_text(json.dumps(rev, ensure_ascii=False), encoding="utf-8")
+    assert visualizador.ler_revisao(arq) == rev
+    linha = {"processo": "99999.000001/2026-00", "processo_numeros": "99999000001202600"}
+    destino = tmp_path / "visualizador"
+    visualizador.gerar([linha], destino, "Caixa Fictícia", "tabela.csv", revisao=rev, pasta_revisao=str(arq.parent))
+    dados = json.loads((destino / "processos.js").read_text(encoding="utf-8").removeprefix("window.AGAMEMNON=").rstrip().removesuffix(";"))
+    assert dados["revisao"] == rev and dados["pasta_revisao"] == str(arq.parent)
+    # JSON quebrado não pode virar "sem revisão": a página gravaria por cima
+    arq.write_text("{quebrado", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        visualizador.ler_revisao(arq)
+
+
 def test_reloca_o_caminho_dos_documentos_para_a_pasta_atual(tmp_path):
     atual = tmp_path / "dados" / "omnius" / "documentos"
     velho = r"C:\Users\Fulano\Desktop\Agamemnon-dados\omnius\documentos\99999000001202600\001-1000001.pdf"

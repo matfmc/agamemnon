@@ -9,12 +9,12 @@
         --ok:#1f7a45; --aviso:#a66a00; --erro:#b3261e; --sel:#fbf3e1;
         /* sinais do modelo: fundo pelo nível de confiança, bolinha pela origem, barra da nota */
         --nv-media:#fff3c4; --nv-baixa:#ffe1c4; --nv-grave:#ffd3cf;
-        --b-media:#d9a900; --b-baixa:#e07a00; --o-ab:#1f7a45; --o-sonnet:#2a6fdb; --o-opus:#8a3fd1; --o-uma:#8a9099; }
+        --b-media:#d9a900; --b-baixa:#e07a00; --o-ab:#1f7a45; --o-sonnet:#2a6fdb; --o-opus:#8a3fd1; --o-uma:#8a9099; --corr:#dce9ff; --corr-tinta:#1f57c3; }
 @media (prefers-color-scheme: dark) {
   :root { --fundo:#15171a; --papel:#1d2024; --tinta:#e8e6e1; --fraco:#9aa0a8; --linha:#30343a; --marca:#e0b060; --marca-fundo:#3a2f1a;
           --ok:#6fcf97; --aviso:#f0b955; --erro:#f28b82; --sel:#2a2619;
           --nv-media:#3a3216; --nv-baixa:#45301b; --nv-grave:#4d2422;
-          --b-media:#e6c04a; --b-baixa:#f09a3e; --o-ab:#6fcf97; --o-sonnet:#7fb0ff; --o-opus:#c79bff; --o-uma:#7a808a; }
+          --b-media:#e6c04a; --b-baixa:#f09a3e; --o-ab:#6fcf97; --o-sonnet:#7fb0ff; --o-opus:#c79bff; --o-uma:#7a808a; --corr:#1e2d4a; --corr-tinta:#8fb6ff; }
 }
 * { box-sizing:border-box; }
 html, body { height:100%; }
@@ -41,10 +41,14 @@ td.resp { white-space:nowrap; }
 td.curto { white-space:nowrap; max-width:260px; overflow:hidden; text-overflow:ellipsis; }
 td.resp > span.v { display:inline-block; max-width:230px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
 /* a coluna do processo fica parada enquanto a lista rola para o lado */
-#lista th:first-child, #lista td:first-child { position:sticky; left:0; box-shadow:1px 0 0 var(--linha); }
-#lista th:first-child { z-index:2; }
-#lista td:first-child { background:var(--papel); }
-#lista tbody tr:hover td:first-child, #lista tbody tr.aberto td:first-child { background:var(--sel); }
+/* as colunas da revisão e a do processo ficam paradas enquanto a lista rola para o lado */
+#lista .fixa { position:sticky; background:var(--papel); z-index:1; }
+#lista th.fixa { z-index:3; }
+#lista .fx-cf { left:0; width:44px; min-width:44px; max-width:44px; text-align:center; padding-left:4px; padding-right:4px; cursor:pointer; }
+#lista .fx-ob { left:44px; width:170px; min-width:170px; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:text; }
+#lista .fx-ed { left:214px; width:40px; min-width:40px; max-width:40px; text-align:center; padding-left:2px; padding-right:2px; }
+#lista .fx-pr { left:254px; box-shadow:1px 0 0 var(--linha); }
+#lista tbody tr:hover .fixa, #lista tbody tr.aberto .fixa { background:var(--sel); }
 #lista tbody tr { cursor:pointer; }
 #lista tbody tr:hover, #lista tbody tr.aberto { background:var(--sel); }
 .fraco { color:var(--fraco); }
@@ -195,6 +199,31 @@ th .ord { color:var(--marca); font-size:11px; margin-left:2px; }
 #cruz td.n:hover { outline:2px solid var(--marca); outline-offset:-2px; }
 #cruz th.lin { position:sticky; left:0; background:var(--papel); max-width:280px; overflow:hidden; text-overflow:ellipsis; cursor:pointer; text-align:left; }
 #cruz tr.total td, #cruz tr.total th { font-weight:600; border-top:2px solid var(--linha); }
+
+/* ---------- revisão humana */
+.ck { display:inline-block; width:16px; height:16px; border:1.5px solid var(--fraco); border-radius:4px; line-height:13px; font-size:12px; font-weight:700; vertical-align:middle; text-align:center; }
+.ck.on { background:var(--ok); border-color:var(--ok); color:var(--papel); }
+.ck.parcial { border-color:var(--ok); color:var(--ok); }
+.fx-ob .ph { color:var(--fraco); visibility:hidden; font-size:12px; }
+#lista tbody tr:hover .fx-ob .ph { visibility:visible; }
+.ned { color:var(--corr-tinta); font-weight:600; font-size:12px; }
+#lista td.corr { background:var(--corr) !important; }
+#lista td.corr .v { color:var(--corr-tinta); font-weight:600; font-style:normal; }
+.mcorr { color:var(--corr-tinta); font-weight:700; margin-left:3px; }
+.qok { color:var(--ok); font-weight:700; margin-left:3px; }
+.qob { color:var(--corr-tinta); margin-left:3px; font-size:11px; }
+#lista td input.ed { width:100%; min-width:140px; padding:2px 4px; font:inherit; }
+header button.rev-ok { border-color:var(--ok); color:var(--ok); }
+header button.rev-aviso { border-color:var(--aviso); color:var(--aviso); background:var(--nv-media); }
+header button.rev-erro { border-color:var(--erro); color:var(--erro); background:var(--nv-grave); }
+.revp { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; margin:8px 12px; background:var(--papel); border-radius:6px; box-shadow:0 0 0 1px var(--linha); border-left:4px solid var(--corr-tinta); }
+.revp h3 { width:100%; margin:0; }
+.revp textarea { flex:1; min-width:280px; font:inherit; color:inherit; background:var(--fundo); border:1px solid var(--linha); border-radius:6px; padding:5px 8px; }
+.revq { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:4px 0 8px; padding:6px 8px; border:1px dashed var(--corr-tinta); border-radius:6px; }
+.revq input[type=text] { flex:1; min-width:180px; padding:3px 6px; }
+.revq label, .revp label { white-space:nowrap; }
+.pilula.corr { background:var(--corr); color:var(--corr-tinta); }
+.pilula.conf { background:transparent; color:var(--ok); border:1px solid var(--ok); }
 </style>
 </head>
 <body>
@@ -207,6 +236,7 @@ th .ord { color:var(--marca); font-size:11px; margin-left:2px; }
     <button id="b-cruz" title="Contar processos cruzando duas colunas">Tabela cruzada</button>
     <button id="b-cols" title="Escolher, esconder e reordenar colunas">Colunas</button>
     <button id="b-csv" title="Baixar o que está na lista (filtros e colunas visíveis) como CSV">Exportar CSV</button>
+    <button id="b-rev" title="Onde a revisão (conferido, observação, correções) está sendo gravada">Revisão</button>
     <button id="limpar" title="Apagar busca, filtros e agrupamento">Limpar</button>
   </div>
   <details id="legenda" hidden><summary>Legenda</summary><div class="caixa-leg">
@@ -220,6 +250,9 @@ th .ord { color:var(--marca); font-size:11px; margin-left:2px; }
     <span><span class="pilula aviso">≠ ref.</span> modelo não concorda com a referência</span><span><span class="pilula cg">✎ GAIJUL</span> revisão corrigiu o GAIJUL</span>
     <span><span class="marca-se">∅</span> sem trecho de evidência</span><span><span class="marca-ind">?</span> revisão indeterminada</span>
     <span><span class="pilula erro">≠</span> sem modelo: GAIJUL e SEI não batem</span><span><i class="selo">GAIJUL</i> sem modelo (itálico): fonte do valor</span>
+    <h4>Revisão (as três colunas antes do processo)</h4>
+    <span><span class="ck on">✓</span> processo conferido (clique para marcar)</span><span><span class="ck parcial">2</span> perguntas conferidas, processo não</span>
+    <span><span class="ned">✎2</span> células corrigidas no processo</span><span><span style="background:var(--corr);padding:0 4px">valor</span> célula corrigida (duplo clique edita)</span>
     <h4>Confiab.: nota de 0 a 100 do processo</h4>
     <span style="grid-column:1/-1"><span class="barra"><i class="ok" style="width:55%"></i><i class="media" style="width:25%"></i><i class="baixa" style="width:12%"></i><i class="grave" style="width:8%"></i></span>
       proporção de respostas alta · média · baixa · indeterminada. Média ponderada (1 · 0,6 · 0,25 · 0); a resposta que discorda da referência vale metade.</span>
@@ -300,6 +333,7 @@ function contar(lista, chave) { const c = {}; for (const p of lista) c[p[chave]]
 
 function celula(c, p) {
   const v = p[c.k];
+  if (c.k === "processo") return `<td class="mono fixa fx-pr">${esc(v)}</td>`;
   if (c.r) {  // resposta do formulário: datas no formato daqui, texto longo cortado (inteiro na dica) e a marca de divergência
     // com modelo: ≠ onde o modelo não concorda com a referência, ✎ onde a revisão corrigiu o GAIJUL;
     // sem modelo: ≠ onde GAIJUL e SEI não batem, e o valor apagado se a página já tem modelo
@@ -312,12 +346,17 @@ function celula(c, p) {
     const sm = A.modelo && !p.modelo ? " sem-modelo" : "";
     const de = p.modelo ? (nv ? `Do modelo · ${ORIGEM[o]} · ${NIVEL[nv]}${p[c.k + "_se"] ? " · sem evidência" : ""}${p[c.k + "_nc"] ? " · não concorda com a referência" : ""}. ` : "Do modelo: sem resposta. ")
       : A.modelo ? `Sem modelo (o modelo ainda não leu este processo)${f ? " · fonte: " + f : ""}. ` : f ? `Fonte: ${f}. ` : "";
-    const cls = (nv && nv !== "ok" ? " nv-" + nv : "") + sm;
+    const rq = (revDe(p.processo_numeros).perguntas || {})[c.nn] || {};
+    const corr = !!(p._orig && c.k in p._orig);
+    const cls = (nv && nv !== "ok" ? " nv-" + nv : "") + sm + (corr ? " corr" : "");
+    const rv = (corr ? `Corrigido na revisão. Original: ${p._orig[c.k] === "" ? "(vazio)" : p._orig[c.k]}. ` : "") + (rq.conferido ? "Pergunta conferida. " : "")
+      + (rq.obs ? `Observação: ${rq.obs}. ` : "") + "Duplo clique para corrigir. ";
+    const mrev = (corr ? '<span class="mcorr">✎</span>' : "") + (rq.conferido ? '<span class="qok">✓</span>' : "") + (rq.obs ? '<span class="qob">obs</span>' : "");
     const bola = o ? `<i class="o ${o}"></i>` : "";
     const selo = !p.modelo && fonteCurta(f) ? `<i class="selo">${esc(fonteCurta(f))}</i>` : "";
-    if (c.n) return `<td class="n${cls}" title="${esc(de)}">${bola}${Number(v) ? '<span class="v">' + num(v) + "</span>" : '<span class="v fraco">' + esc(v) + "</span>"}${selo}${marcas}</td>`;
+    if (c.n) return `<td class="n${cls}" data-ck="${c.k}" title="${esc(rv + de)}">${bola}${Number(v) ? '<span class="v">' + num(v) + "</span>" : '<span class="v fraco">' + esc(v) + "</span>"}${selo}${marcas}${mrev}</td>`;
     const txt = String(v ?? "").split(" | ").map(x => /^\d{4}-\d\d-\d\d/.test(x) ? data(x) : x).join(" | ");
-    return `<td class="resp${cls}" title="${esc(de + txt)}">${bola}<span class="v">${esc(txt)}</span>${selo}${marcas}</td>`;
+    return `<td class="resp${cls}" data-ck="${c.k}" title="${esc(rv + de + txt)}">${bola}<span class="v">${esc(txt)}</span>${selo}${marcas}${mrev}</td>`;
   }
   if (c.conf) return v === "" || v == null ? '<td class="conf"></td>'
     : `<td class="conf" title="${(p.conf_n || []).map((x, i) => x + " " + ["alta", "média", "baixa", "indeterminada"][i]).join(" · ")}">${barra(p.conf_n || [])}<b>${v}</b></td>`;
@@ -340,7 +379,11 @@ const VIRT = A.modelo ? [
   {k: "_faixa", t: "Faixa de confiabilidade", get: faixaDe, ordemValores: FAIXAS},
   {k: "_sinais", t: "Sinais do modelo", multi: 1, get: p => SINAIS.filter(([f]) => FILTRO_MODELO[f](p)).map(x => x[1]),
    ordemValores: SINAIS.map(x => x[1])}] : [];
-const DIMS = [...COLS, ...VIRT];
+const REVD = [
+  {k: "_conf", t: "Conferido", get: p => revDe(p.processo_numeros).conferido ? "conferido" : "não conferido"},
+  {k: "_obs", t: "Observação", get: p => temObs(p.processo_numeros) ? "com observação" : "sem observação"},
+  {k: "_ed", t: "Correção", get: p => Object.keys(revDe(p.processo_numeros).celulas || {}).length ? "com correção" : "sem correção"}];
+const DIMS = [...COLS, ...VIRT, ...REVD];
 const DIM = Object.fromEntries(DIMS.map(c => [c.k, c]));
 const valor = (c, p) => c.get ? c.get(p) : c.d ? String(p[c.k] || "").slice(0, 10) : (p[c.k] ?? "");
 // número e data filtram por intervalo; o resto (e o ano) por lista de valores
@@ -356,6 +399,7 @@ const PREFS = "agamemnon-visualizador";
 const prefs = {ordemCols: [], ocultas: [], seg: A.modelo ? ["_modelo", "_faixa", "_sinais", "ano", "tipo_processo", "unidade_ultimo_andamento"]
   : ["ano", "tipo_processo", "unidade_ultimo_andamento"], painel: true};
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || "{}")); } catch (e) { /* sem armazenamento: fica o padrão */ }
+if (!prefs.rev) { prefs.seg = ["_conf", ...prefs.seg.filter(k => k !== "_conf")]; prefs.rev = 1; }   // o segmentador da revisão entra uma vez
 const salvarPrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) { /* idem */ } };
 function visiveis() {
   const ordem = [...prefs.ordemCols.filter(k => DIM[k] && !DIM[k].get), ...COLS.map(c => c.k).filter(k => !prefs.ordemCols.includes(k))];
@@ -379,7 +423,7 @@ function passa(k, f, p) {
 // busca: texto solto ou campo:valor, campo=valor, campo>n, campo<=data; "-" na frente nega
 const ALIAS = {unidade: "unidade_ultimo_andamento", tipo: "tipo_processo", docs: "qtd_documentos", parado: "dias_sem_andamento",
   dias: "dias_sem_andamento", andamentos: "qtd_andamentos", ultdoc: "data_ultimo_documento", ultand: "data_ultimo_andamento",
-  nota: "conf", confiab: "conf", sinais: "_sinais", faixa: "_faixa", modelo: "_modelo"};
+  nota: "conf", confiab: "conf", conferido: "_conf", obs: "_obs", observacao: "_obs", correcao: "_ed", corrigido: "_ed", sinais: "_sinais", faixa: "_faixa", modelo: "_modelo"};
 function dimDaBusca(nome) {
   nome = norm(nome);
   const pn = /^p(\d{1,2})$/.exec(nome);
@@ -406,7 +450,7 @@ function termosDaBusca(texto) {
       return {neg, teste: p => { const v = valor(c, p); return (Array.isArray(v) ? v : [v]).some(x => compara(c, x, m[2], alvo)); }};
     }
     const n = norm(t.replace(/"/g, ""));
-    return {neg, teste: p => p._busca.includes(n)};
+    return {neg, teste: p => p._busca.includes(n) || norm(textoObs(p.processo_numeros)).includes(n)};
   });
 }
 
@@ -464,15 +508,18 @@ function textoFiltro(k, f) {
 let ultimo = {linhas: [], quase: []};
 function cabecalho(vis) {
   const multi = estado.ordem.length > 1;
-  return vis.map(c => {
+  const th = (k, cls, t, dica) => `<th data-k="${k}" class="fixa ${cls}" title="${esc(dica)}"><span class="tit">${t}</span><button class="fcol${estado.filtros[k] ? " ativo" : ""}" data-f="${k}" title="Filtrar">▾</button></th>`;
+  return th("_conf", "fx-cf", "✓", "Conferido: clique na célula para marcar o processo")
+    + th("_obs", "fx-ob", "Observação", "Clique na célula para escrever; Enter grava, Esc cancela")
+    + th("_ed", "fx-ed", "✎", "Células corrigidas: duplo clique numa resposta para corrigir") + vis.map(c => {
     const i = estado.ordem.findIndex(o => o.k === c.k);
     const ord = i < 0 ? "" : `<span class="ord">${estado.ordem[i].desc ? "▼" : "▲"}${multi ? i + 1 : ""}</span>`;
-    return `<th data-k="${c.k}" class="${c.n ? "n" : ""}" title="${esc((c.dica ? c.dica + " · " : "") + "clique: ordenar · Shift+clique: ordenar também por esta")}"><span class="tit">${c.t}</span>${ord}<button class="fcol${estado.filtros[c.k] ? " ativo" : ""}" data-f="${c.k}" title="Filtrar, ordenar, agrupar">▾</button></th>`;
+    return `<th data-k="${c.k}" class="${c.n ? "n" : ""}${c.k === "processo" ? " fixa fx-pr" : ""}" title="${esc((c.dica ? c.dica + " · " : "") + "clique: ordenar · Shift+clique: ordenar também por esta")}"><span class="tit">${c.t}</span>${ord}<button class="fcol${estado.filtros[c.k] ? " ativo" : ""}" data-f="${c.k}" title="Filtrar, ordenar, agrupar">▾</button></th>`;
   }).join("");
 }
 function corpo(linhas, vis) {
-  const linha = p => `<tr data-n="${p.processo_numeros}"${p.processo_numeros === aberto ? ' class="aberto"' : ""}>${vis.map(c => celula(c, p)).join("")}</tr>`;
-  if (!linhas.length) return `<tr><td colspan="${vis.length}" class="vazio">Nenhum processo com esse filtro.</td></tr>`;
+  const linha = p => `<tr data-n="${p.processo_numeros}"${p.processo_numeros === aberto ? ' class="aberto"' : ""}>${colunasRev(p)}${vis.map(c => celula(c, p)).join("")}</tr>`;
+  if (!linhas.length) return `<tr><td colspan="${vis.length + 3}" class="vazio">Nenhum processo com esse filtro.</td></tr>`;
   const g = DIM[estado.grupo];
   if (!g) return linhas.map(linha).join("");
   const grupos = new Map();
@@ -483,7 +530,7 @@ function corpo(linhas, vis) {
     const comM = ps.filter(p => !vazio(p.conf));
     const extra = A.modelo ? ` · ${num(comM.length)} com modelo${comM.length ? ` · nota média ${Math.round(comM.reduce((s, p) => s + p.conf, 0) / comM.length)}` : ""}`
       + ` · ${num(ps.filter(p => p.modelo_nc > 0).length)} com ≠ ref. · ${num(ps.filter(p => p.modelo_cg > 0).length)} com GAIJUL corrigido` : "";
-    return `<tr class="grupo" data-g="${esc(v)}"><td colspan="${vis.length}"><span class="gt">${fechado ? "▸" : "▾"} <b>${esc(rotuloValor(g, v))}</b> · ${num(ps.length)} processos${extra}</span></td></tr>`
+    return `<tr class="grupo" data-g="${esc(v)}"><td colspan="${vis.length + 3}"><span class="gt">${fechado ? "▸" : "▾"} <b>${esc(rotuloValor(g, v))}</b> · ${num(ps.length)} processos${extra}</span></td></tr>`
       + (fechado ? "" : ps.map(linha).join(""));
   }).join("");
 }
@@ -499,7 +546,10 @@ function chips() {
 }
 function rodape(linhas) {
   const docs = linhas.reduce((s, p) => s + (Number(p.qtd_documentos) || 0), 0);
-  const partes = [`<span><b>${num(linhas.length)}</b> de ${num(A.processos.length)} processos</span>`, `<span><b>${num(docs)}</b> documentos</span>`];
+  const partes = [`<span><b>${num(linhas.length)}</b> de ${num(A.processos.length)} processos</span>`, `<span><b>${num(docs)}</b> documentos</span>`,
+    `<span><b>${num(linhas.filter(p => revDe(p.processo_numeros).conferido).length)}</b> conferidos</span>`,
+    `<span><b>${num(linhas.reduce((s, p) => s + Object.keys(revDe(p.processo_numeros).celulas || {}).length, 0))}</b> células corrigidas</span>`,
+    `<span><b>${num(linhas.filter(p => temObs(p.processo_numeros)).length)}</b> com observação</span>`];
   if (A.modelo) {
     const comM = linhas.filter(p => !vazio(p.conf));
     const soma = k => linhas.reduce((s, p) => s + (p[k] || 0), 0);
@@ -561,7 +611,7 @@ function desenharMenu() {
   let h = `<h5>${esc(c.t)}</h5><div class="acoes"><button data-m="asc">Ordenar ▲</button><button data-m="desc">Ordenar ▼</button>`
     + (!porFaixa(c) && !c.multi ? `<button data-m="grupo">${estado.grupo === menuK ? "Desagrupar" : "Agrupar"}</button>` : "")
     + (!porFaixa(c) && !prefs.seg.includes(menuK) ? '<button data-m="seg">Segmentar</button>' : "")
-    + (menuK !== "processo" ? '<button data-m="ocultar">Ocultar</button>' : "") + (f ? '<button data-m="limpar">Tirar filtro</button>' : "") + "</div>";
+    + (menuK !== "processo" && !c.get ? '<button data-m="ocultar">Ocultar</button>' : "") + (f ? '<button data-m="limpar">Tirar filtro</button>' : "") + "</div>";
   if (porFaixa(c)) {
     const vs = ultimo.quase.map(x => x[0]).map(p => valor(c, p)).filter(v => !vazio(v));
     const tipo = c.d ? "date" : "number";
@@ -816,7 +866,7 @@ function desenharRespostas() {
     + ETIQUETAS.filter(([e]) => conta[e]).map(([e, t]) => `<button data-fr="${e}" class="${filtroResp === e ? "ativo" : ""}">${t} (${conta[e]})</button>`).join("") + "</div>";
   const al = (porNumero[atual.processo_numeros] || {}).alertas;
   const alertas = al ? `<div class="bloco"><b>Alertas do processo:</b> ${al.split(" | ").map(a => `<span class="pilula aviso">${esc(a)}</span>`).join(" ")}</div>` : "";
-  return faixa + alertas + `<div class="bloco fraco">${fontes}. Sem modelo, GAIJUL é o valor principal e "sei" é a contraprova da árvore e dos andamentos.</div>`
+  return faixa + alertas + blocoRevProc() + `<div class="bloco fraco">${fontes}. Sem modelo, GAIJUL é o valor principal e "sei" é a contraprova da árvore e dos andamentos.</div>`
     + qs.filter(q => !filtroResp || q.t.has(filtroResp)).map(({p, m, t}) => {
       const marcas = (t.has("nc") ? ' <span class="pilula aviso">≠ referência</span>' : "")
         + (t.has("cg") ? ' <span class="pilula cg">✎ GAIJUL corrigido</span>' : "")
@@ -824,7 +874,9 @@ function desenharRespostas() {
       const borda = !m ? "sem" : "nv-" + nivelDe(m) + (t.has("nc") || t.has("cg") ? " diverge" : "");
       const todas = r ? `<details${m ? "" : " open"}><summary class="sem-modelo-tit">todas as colunas sem modelo</summary><div class="grade">${p.colunas.map(c => `<div${c === "p19_intervalos_3anos" ? ' style="grid-column:1/-1"' : ""}><span>${esc(rotulo(c))}</span>${valorResposta(c, r[c])}</div>`).join("")}</div></details>`
         : '<div class="fraco">Este processo não está no respostas-*.csv.</div>';
-      return `<div class="bloco q ${borda}"><h3>${p.n} · ${esc(p.texto)}${marcas}</h3>${blocoModelo(p, m, r, t)}${todas}</div>`;
+      const rv = revDe(atual.processo_numeros), rq = (rv.perguntas || {})[p.n] || {}, rc = (rv.celulas || {})[p.k];
+      const mrev = (rq.conferido ? ' <span class="pilula conf">✓ conferida</span>' : "") + (rc ? ` <span class="pilula corr" title="original: ${esc(rc.original || "(vazio)")}">✎ corrigida: ${esc(rc.valor || "(vazio)")}</span>` : "");
+      return `<div class="bloco q ${borda}"><h3>${p.n} · ${esc(p.texto)}${marcas}${mrev}</h3>${blocoRevPergunta(p)}${blocoModelo(p, m, r, t)}${todas}</div>`;
     }).join("");
 }
 
@@ -870,6 +922,204 @@ function desenhar() {
   }
 }
 
+// ---------- revisão humana: conferido, observação e correção, gravados em <caixa>/revisao/
+// Cada alteração vai na hora para o navegador (localStorage) e, se a pasta foi escolhida, para
+// revisao.json (a fonte) e revisao.csv (para o Excel). Junta por processo, ficando o mais novo.
+const REV_LOCAL = "agamemnon-revisao:" + A.caixa;
+const agora = () => { const d = new Date(), z = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+let REV = {};   // processo_numeros -> {processo, conferido, obs, celulas: {coluna: {valor, original, em}}, perguntas: {nn: {conferido, obs, em}}, em}
+function revDe(n) { return REV[n] || {}; }
+function temObs(n) { const r = revDe(n); return !!(r.obs || Object.values(r.perguntas || {}).some(q => q.obs)); }
+function textoObs(n) { const r = revDe(n); return [r.obs, ...Object.values(r.perguntas || {}).map(q => q.obs)].filter(Boolean).join(" "); }
+function juntarRev(a, b) {
+  const s = {...(a || {})};
+  for (const [n, r] of Object.entries(b || {})) if (!s[n] || String(r.em || "") > String(s[n].em || "")) s[n] = r;
+  return s;
+}
+function salvarLocal() { try { localStorage.setItem(REV_LOCAL, JSON.stringify({processos: REV})); } catch (e) { erroGravacao = "o navegador não guardou: " + e.message; } }
+function carregarRev() {
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem(REV_LOCAL) || "{}").processos || {}; } catch (e) { /* sem armazenamento */ }
+  REV = juntarRev((A.revisao || {}).processos, local);
+  for (const n of Object.keys(REV)) aplicarCorrecoes(n);
+}
+// o valor corrigido entra no lugar do original (filtros, ordem e CSV usam o corrigido); o original fica em _orig
+function aplicarCorrecoes(n) {
+  const p = porNumero[n];
+  if (!p) return;
+  for (const [k, v] of Object.entries(p._orig || {})) p[k] = v;
+  p._orig = {};
+  for (const [k, c] of Object.entries(revDe(n).celulas || {})) { p._orig[k] = p[k] ?? ""; p[k] = c.valor; }
+  if (!Object.keys(p._orig).length) delete p._orig;
+}
+function mexer(n, f) {
+  const r = JSON.parse(JSON.stringify(REV[n] || {}));
+  delete r.apagado;
+  f(r);
+  for (const [k, q] of Object.entries(r.perguntas || {})) if (!q.conferido && !q.obs) delete r.perguntas[k];
+  if (r.perguntas && !Object.keys(r.perguntas).length) delete r.perguntas;
+  if (r.celulas && !Object.keys(r.celulas).length) delete r.celulas;
+  if (!r.obs) delete r.obs;
+  if (!r.conferido) delete r.conferido;
+  r.processo = porNumero[n]?.processo || r.processo;
+  r.em = agora();
+  // o que ficou vazio vira um registro de apagado, para a junção não ressuscitar a versão velha
+  REV[n] = r.conferido || r.obs || r.celulas || r.perguntas ? r : {processo: r.processo, em: r.em, apagado: 1};
+  aplicarCorrecoes(n);
+  salvarLocal();
+  agendarGravacao();
+}
+function corrigir(n, k, texto) {
+  const p = porNumero[n] || {};
+  const original = String((p._orig && k in p._orig ? p._orig[k] : p[k]) ?? "");
+  const t = texto.trim(), novo = t === "(vazio)" ? "" : t;
+  mexer(n, r => {
+    r.celulas = r.celulas || {};
+    if (!t || novo === original) delete r.celulas[k];
+    else r.celulas[k] = {valor: novo, original, em: agora()};
+  });
+}
+function colunasRev(p) {
+  const r = revDe(p.processo_numeros), nc = Object.keys(r.celulas || {}).length;
+  const nq = Object.values(r.perguntas || {}).filter(q => q.conferido).length;
+  const corr = Object.entries(r.celulas || {}).map(([k, c]) => `${DIM[k]?.t || k}: ${c.original || "(vazio)"} → ${c.valor || "(vazio)"}`).join("\n");
+  return `<td class="fixa fx-cf" data-rv="cf" title="${r.conferido ? "Conferido: clique para desmarcar" : "Clique para marcar como conferido"}${nq ? ` · ${nq} pergunta(s) conferida(s)` : ""}">`
+      + `<span class="ck${r.conferido ? " on" : nq ? " parcial" : ""}">${r.conferido ? "✓" : nq || ""}</span></td>`
+    + `<td class="fixa fx-ob" data-rv="ob" title="${esc(r.obs || "Clique para escrever uma observação")}">${r.obs ? esc(r.obs) : '<span class="ph">＋ observação</span>'}</td>`
+    + `<td class="fixa fx-ed" title="${esc(corr || "Duplo clique numa resposta para corrigir")}">${nc ? `<span class="ned">✎${nc}</span>` : ""}</td>`;
+}
+// edição dentro da célula: Enter grava, Esc cancela, sair do campo grava
+function editarNaCelula(td, inicial, gravar) {
+  td.innerHTML = `<input class="ed" type="text">`;
+  const i = td.querySelector("input");
+  i.value = inicial;
+  i.focus(); i.select();
+  let feito = false;
+  const fim = ok => { if (feito) return; feito = true; if (ok) gravar(i.value); listar(); };
+  i.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") fim(true); else if (e.key === "Escape") fim(false); };
+  i.onblur = () => fim(true);
+  i.onclick = i.ondblclick = e => e.stopPropagation();
+}
+function editarObs(td, n) { editarNaCelula(td, revDe(n).obs || "", v => mexer(n, r => { r.obs = v.trim(); })); }
+function editarCelula(td, n) {
+  const k = td.dataset.ck, p = porNumero[n];
+  td.title = `Original: ${String((p._orig && k in p._orig ? p._orig[k] : p[k]) ?? "") || "(vazio)"} · Enter grava, Esc cancela, apagar tudo volta ao original, (vazio) grava vazio`;
+  editarNaCelula(td, String(p[k] ?? ""), v => corrigir(n, k, v));
+}
+function blocoRevProc() {
+  const r = revDe(atual.processo_numeros);
+  return `<div class="bloco revp"><h3>Revisão do processo</h3><label><input type="checkbox" data-rq="pcf"${r.conferido ? " checked" : ""}> conferido</label>
+    <textarea data-rq="pob" rows="2" placeholder="Observação sobre o processo">${esc(r.obs || "")}</textarea>
+    <span class="fraco">${r.em && !r.apagado ? "última alteração " + esc(r.em) + " · " : ""}grava ao sair do campo</span></div>`;
+}
+function blocoRevPergunta(p) {
+  const n = atual.processo_numeros, r = revDe(n), q = (r.perguntas || {})[p.n] || {}, c = (r.celulas || {})[p.k];
+  const pr = porNumero[n] || {}, orig = String((pr._orig && p.k in pr._orig ? pr._orig[p.k] : pr[p.k]) ?? "");
+  return `<div class="revq"><label><input type="checkbox" data-rq="qcf" data-q="${p.n}"${q.conferido ? " checked" : ""}> conferida</label>
+    <input type="text" data-rq="val" data-k="${p.k}" value="${esc(c ? c.valor : "")}" placeholder="corrigir valor (hoje: ${esc(orig || "vazio")})" title="Vazio volta ao original; (vazio) grava vazio">
+    <input type="text" data-rq="qob" data-q="${p.n}" value="${esc(q.obs || "")}" placeholder="observação da pergunta"></div>`;
+}
+function csvRevisao() {
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const pergunta = nn => ((A.perguntas || []).find(x => x.n === nn) || {}).texto || nn;
+  const linhas = [["processo", "processo_numeros", "tipo", "campo", "titulo", "valor_original", "valor_corrigido", "conferido", "observacao", "atualizado_em"]];
+  for (const n of Object.keys(REV).sort()) {
+    const r = REV[n];
+    if (r.apagado) continue;
+    if (r.conferido || r.obs) linhas.push([r.processo, n, "processo", "", "", "", "", r.conferido ? "sim" : "não", r.obs || "", r.em]);
+    for (const [k, c] of Object.entries(r.celulas || {})) linhas.push([r.processo, n, "célula", k, DIM[k]?.t || k, c.original, c.valor, "", "", c.em || r.em]);
+    for (const [nn, x] of Object.entries(r.perguntas || {})) linhas.push([r.processo, n, "pergunta", "p" + nn, pergunta(nn), "", "", x.conferido ? "sim" : "não", x.obs || "", x.em || r.em]);
+  }
+  return linhas.map(l => l.map(q).join(";")).join("\r\n");
+}
+
+// gravação na pasta (Chrome e Edge): a pasta escolhida fica guardada; ao reabrir, um clique libera
+const PODE_PASTA = "showDirectoryPicker" in window;
+const IDB_CHAVE = "revisao:" + A.caixa;
+function idb(modo, f) {
+  return new Promise((ok, erro) => {
+    const r = indexedDB.open("agamemnon", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("pastas");
+    r.onerror = () => erro(r.error);
+    r.onsuccess = () => { const t = r.result.transaction("pastas", modo), req = f(t.objectStore("pastas"));
+      t.oncomplete = () => ok(req && req.result); t.onerror = () => erro(t.error); };
+  });
+}
+let pasta = null, permissao = "", erroGravacao = "", ultimaGravacao = "", pendente = false, tempoGravar = 0;
+function statusRev() {
+  const b = $("b-rev"), qtd = Object.values(REV).filter(r => !r.apagado).length;
+  let t, cls, dica = `Pasta da revisão: ${A.pasta_revisao || "<caixa>\\revisao"}`;
+  if (!PODE_PASTA) { t = "Baixar revisão"; cls = "rev-aviso"; dica = "Este navegador não grava em pasta: a revisão fica guardada só nele. Clique para baixar revisao.json e revisao.csv e mova-os para " + (A.pasta_revisao || "a pasta revisao"); }
+  else if (erroGravacao) { t = "Erro ao gravar a revisão"; cls = "rev-erro"; dica = erroGravacao + " · a revisão continua guardada no navegador · clique para tentar de novo"; }
+  else if (!pasta) { t = "Escolher pasta da revisão"; cls = "rev-aviso"; dica = "A revisão está guardada só neste navegador. Clique e escolha a pasta " + (A.pasta_revisao || "revisao") + " para gravar revisao.json e revisao.csv"; }
+  else if (permissao !== "granted") { t = "Liberar gravação da revisão"; cls = "rev-aviso"; dica = "O navegador pede um clique para voltar a gravar na pasta " + pasta.name; }
+  else if (pendente) { t = "Revisão: gravando…"; cls = ""; }
+  else { t = `Revisão gravada${ultimaGravacao ? " às " + ultimaGravacao : ""}`; cls = "rev-ok"; }
+  b.textContent = t + (qtd ? ` · ${num(qtd)}` : "");
+  b.className = cls;
+  b.title = dica + (qtd ? ` · ${qtd} processos com revisão` : "");
+}
+async function iniciarPasta() {
+  if (PODE_PASTA) {
+    try { pasta = await idb("readonly", s => s.get(IDB_CHAVE)) || null; if (pasta) permissao = await pasta.queryPermission({mode: "readwrite"}); }
+    catch (e) { pasta = null; }
+    if (pasta && permissao === "granted") { await lerDaPasta(); await gravar(); }
+  }
+  statusRev();
+}
+async function lerArquivoRev() {
+  try { return JSON.parse(await (await (await pasta.getFileHandle("revisao.json")).getFile()).text()).processos || {}; }
+  catch (e) { if (e.name === "NotFoundError") return {}; throw e; }
+}
+async function lerDaPasta() {
+  try {
+    const antes = JSON.stringify(REV);
+    REV = juntarRev(REV, await lerArquivoRev());
+    if (JSON.stringify(REV) !== antes) { for (const n of Object.keys(REV)) aplicarCorrecoes(n); salvarLocal(); listar(); }
+  } catch (e) { erroGravacao = "não consegui ler revisao.json: " + e.message; }
+}
+async function cliqueRev() {
+  if (!PODE_PASTA) return baixarRevisao();
+  try {
+    if (pasta && permissao !== "granted") permissao = await pasta.requestPermission({mode: "readwrite"});
+    else if (!pasta || !erroGravacao) {
+      const h = await showDirectoryPicker({id: "agamemnon-revisao", mode: "readwrite"});
+      if (h.name !== "revisao" && !confirm(`A pasta escolhida se chama "${h.name}", e não "revisao". Gravar nela mesmo assim?\n\nA pasta certa é:\n${A.pasta_revisao || "<caixa>\\revisao"}`)) return;
+      pasta = h; permissao = "granted";
+      await idb("readwrite", s => s.put(h, IDB_CHAVE));
+    }
+    erroGravacao = "";
+    if (permissao === "granted") { await lerDaPasta(); await gravar(); }
+  } catch (e) { if (e.name !== "AbortError") erroGravacao = e.message; }
+  statusRev();
+}
+function agendarGravacao() { pendente = true; statusRev(); clearTimeout(tempoGravar); tempoGravar = setTimeout(gravar, 600); }
+async function escrever(nome, texto) {
+  const w = await (await pasta.getFileHandle(nome, {create: true})).createWritable();
+  await w.write(texto); await w.close();
+}
+async function gravar() {
+  if (!pasta || permissao !== "granted") return statusRev();
+  try {
+    await lerDaPasta();   // outra aba ou outro computador pode ter gravado: junta antes
+    await escrever("revisao.json", JSON.stringify({versao: 1, caixa: A.caixa, atualizado_em: agora(), processos: REV}, null, 1));
+    await escrever("revisao.csv", "﻿" + csvRevisao());
+    pendente = false; erroGravacao = ""; ultimaGravacao = agora().slice(11);
+  } catch (e) { erroGravacao = e.message; }
+  statusRev();
+}
+function baixarRevisao() {
+  for (const [nome, texto, tipo] of [["revisao.json", JSON.stringify({versao: 1, caixa: A.caixa, atualizado_em: agora(), processos: REV}, null, 1), "application/json"],
+                                     ["revisao.csv", "﻿" + csvRevisao(), "text/csv;charset=utf-8"]]) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([texto], {type: tipo}));
+    a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  pendente = false; statusRev();
+}
+
 // ---------- ligações
 for (const p of A.processos) p._busca = norm([p.processo, p.processo_numeros, p.tipo_processo, p.unidade_ultimo_andamento, p.unidade_geradora_principal, p.p02_numero_ai].join(" "));
 $("caixa").textContent = A.caixa ? `caixa ${A.caixa} · gerado em ${data(A.gerado_em, 1)} · ${A.tabela}${A.respostas ? " · " + A.respostas : ""}${A.modelo ? " · " + A.modelo : ""}` :"processos.js não encontrado ao lado desta página";
@@ -903,10 +1153,22 @@ $("lista").tHead.onclick = e => {
   else estado.ordem = [{k, desc: i === 0 && estado.ordem.length === 1 ? !estado.ordem[0].desc : !!DIM[k].n}];
   listar();
 };
+let cliqueAtrasado = 0;   // o clique espera um instante: se vier o segundo, é edição e não abre o processo
 $("lista").tBodies[0].onclick = e => {
+  if (e.target.closest("input")) return;
   const g = e.target.closest("tr.grupo");
   if (g) { const v = g.dataset.g; if (fechados.has(v)) fechados.delete(v); else fechados.add(v); listar(); return; }
-  const n = e.target.closest("tr")?.dataset.n; if (n) abrir(n);
+  const n = e.target.closest("tr")?.dataset.n, rv = e.target.closest("[data-rv]");
+  if (!n) return;
+  if (rv?.dataset.rv === "cf") { mexer(n, r => { r.conferido = !r.conferido; }); listar(); return; }
+  if (rv?.dataset.rv === "ob") { editarObs(rv, n); return; }
+  clearTimeout(cliqueAtrasado);
+  cliqueAtrasado = setTimeout(() => abrir(n), 230);
+};
+$("lista").tBodies[0].ondblclick = e => {
+  clearTimeout(cliqueAtrasado);
+  const td = e.target.closest("td[data-ck]"), n = e.target.closest("tr")?.dataset.n;
+  if (td && n) editarCelula(td, n);
 };
 $("chips").onclick = e => {
   const t = e.target.closest("[data-tira]")?.dataset.tira, gr = e.target.closest("[data-grupos]")?.dataset.grupos;
@@ -973,12 +1235,31 @@ document.onkeydown = e => {
 };
 document.querySelector(".abas").onclick = e => { const a = e.target.dataset?.aba; if (a) { aba = a; $("d-busca").value = ""; desenhar(); } };
 $("d-busca").oninput = desenhar; $("d-sit").onchange = desenhar;
+$("d-corpo").addEventListener("change", e => {
+  const t = e.target, rq = t.dataset?.rq;
+  if (!rq || !atual) return;
+  const n = atual.processo_numeros;
+  if (rq === "pcf") mexer(n, r => { r.conferido = t.checked; });
+  else if (rq === "pob") mexer(n, r => { r.obs = t.value.trim(); });
+  else if (rq === "val") corrigir(n, t.dataset.k, t.value);
+  else mexer(n, r => {
+    r.perguntas = r.perguntas || {};
+    const q = r.perguntas[t.dataset.q] = {...(r.perguntas[t.dataset.q] || {}), em: agora()};
+    if (rq === "qcf") q.conferido = t.checked; else q.obs = t.value.trim();
+  });
+  listar();
+  if (t.type === "checkbox") { const topo = $("d-corpo").scrollTop; desenhar(); $("d-corpo").scrollTop = topo; }
+});
+$("b-rev").onclick = cliqueRev;
+window.addEventListener("beforeunload", e => { if (pendente && pasta && permissao === "granted") { e.preventDefault(); e.returnValue = ""; } });
 $("d-corpo").onclick = e => { const b = e.target.closest("[data-fr]"); if (b) { filtroResp = b.dataset.fr; desenhar(); $("d-corpo").scrollTop = 0; } };
 
 // CSV do que está na lista: colunas visíveis, na ordem e com os filtros de agora (só no navegador)
 function exportar() {
   const vis = visiveis(), q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const extra = A.modelo ? [["lido pelo modelo", p => p.modelo ? "sim" : "não"]] : [];
+  const extra = [["conferido", p => revDe(p.processo_numeros).conferido ? "sim" : "não"], ["observação", p => revDe(p.processo_numeros).obs || ""],
+    ["células corrigidas", p => Object.keys(revDe(p.processo_numeros).celulas || {}).join(" | ")],
+    ...(A.modelo ? [["lido pelo modelo", p => p.modelo ? "sim" : "não"]] : [])];
   const linhas = [[...vis.map(c => c.t), ...extra.map(x => x[0])].map(q).join(";"),
     ...ultimo.linhas.map(p => [...vis.map(c => p[c.k]), ...extra.map(x => x[1](p))].map(q).join(";"))];
   const a = document.createElement("a");
@@ -988,10 +1269,12 @@ function exportar() {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+carregarRev();
 const deInicio = lerHash();
 $("busca").value = estado.busca;
 listar();
 if (deInicio) abrir(deInicio);
+iniciarPasta();
 </script>
 </body>
 </html>
