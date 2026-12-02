@@ -31,6 +31,8 @@ Fluxo, para cada processo de um bloco:
 5. **Revisão**, com um pacote menor (só os documentos ligados aos itens): a reforçada no Opus 5.5
    (esforço alto), que só corrige o GAIJUL com evidência literal e conclusiva, salvo nos
    julgamentos (p11 a p13), em que a decisão assinada no SEI prevalece; a comum no Sonnet 5.5.
+   Com `--reforcada-sonnet` (gravado na rodada, vale também ao retomar), a reforçada vai ao Sonnet
+   5.5 com esforço alto, pela metade do preço; o bloco que já teve a reforçada no Opus fica como está.
 6. **Consolidação**: `modelo-respostas-<rodada>.csv` e `resumo.json` na pasta da rodada.
 
 Tudo fica em `<pasta>/agamemnon/caixas/<caixa>/modelo/<rodada>/`: pacotes, resultados brutos de
@@ -300,7 +302,7 @@ def remarcar(arq: Path, resp: dict[str, dict]) -> int:
 
 
 def consolidar(proc: dict, a: dict | None, b: dict | None, revisados: dict[str, dict], itens: list[dict], resp: dict,
-               rodada: str) -> dict:
+               rodada: str, reforcada_por: str = "Opus") -> dict:
     """Uma linha do CSV. `revisados`: pNN -> item da revisão (de qualquer revisor)."""
     linha = {"processo": proc["processo"], "processo_numeros": proc["processo_numeros"], "ano": proc.get("ano", ""),
              "rodada": rodada}
@@ -310,7 +312,7 @@ def consolidar(proc: dict, a: dict | None, b: dict | None, revisados: dict[str, 
         ra, rb = (a or {}).get(k), (b or {}).get(k)
         if k in revisados:
             r = revisados[k]
-            fonte = "revisão reforçada (Opus)" if pedidos.get(k, {}).get("reforcada") else "revisão (Sonnet)"
+            fonte = f"revisão reforçada ({reforcada_por})" if pedidos.get(k, {}).get("reforcada") else "revisão (Sonnet)"
         elif k in pedidos:      # foi pedida e não voltou: fica a leitura A, marcada
             r, fonte = ra or rb or {}, "leitura A (revisão pedida, sem resposta)"
         elif ra and rb:
@@ -480,7 +482,7 @@ def escolher(tabela: list[dict], resp: dict[str, dict], piloto: int | None = Non
 
 def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome: str | None = None,
           desde: int | None = None, orcamento: float | None = None, ate: int | None = None,
-          so_fiscalizacao: bool = False) -> int:
+          so_fiscalizacao: bool = False, reforcada_sonnet: bool = False) -> int:
     config.escolher_dados(pasta)
     da_caixa = config.CAIXAS / _pasta(origem)
     nome = nome or f"{'piloto' if piloto else 'caixa'}-{datetime.now():%Y-%m-%d-%H%M}"
@@ -506,6 +508,9 @@ def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome
             rod.salvar()
         if orcamento is not None:
             rod.estado["orcamento"] = orcamento
+            rod.salvar()
+        if reforcada_sonnet:
+            rod.estado["reforcada_no_sonnet"] = True
             rod.salvar()
         orcamento = rod.estado.get("orcamento")
         por_num = {p["processo_numeros"]: p for p in tabela}
@@ -570,6 +575,10 @@ def rodar_bloco(rod: Rodada, cli, bloco: list[dict], nb: int, nblocos: int, resp
 
     itens, pedidos_r = {}, {"opus": {}, "sonnet": {}}
     falhas = 0
+    # Com `reforcada_no_sonnet` na rodada, a revisão reforçada vai ao Sonnet (esforço alto). Bloco
+    # que já teve a reforçada no Opus continua com ela, lida do que já voltou, sem reenviar.
+    no_sonnet = bool(rod.estado.get("reforcada_no_sonnet")) and not (rod.pasta / f"revisao-opus-{nb}.jsonl").exists()
+    rev_reforcada = REVISOR_COMUM if no_sonnet else REVISOR
     for p in bloco:
         k = p["processo_numeros"]
         seis = {re.sub(r"\D", "", d.get("sei") or "") for d in p["documentos"]} - {""}
@@ -593,15 +602,17 @@ def rodar_bloco(rod: Rodada, cli, bloco: list[dict], nb: int, nblocos: int, resp
                                       else ("reforçada: mantenha o GAIJUL salvo evidência literal e conclusiva" if i["reforcada"]
                                             else "comum")}
                                    for i in sel], ensure_ascii=False, indent=1))
-            modelo, effort = (REVISOR, "high") if grupo == "opus" else (REVISOR_COMUM, "medium")
+            modelo, effort = (rev_reforcada, "high") if grupo == "opus" else (REVISOR_COMUM, "medium")
             pedidos_r[grupo][k] = _pedido(modelo, sist_r, corpo, SCHEMA_REVISAO, effort)
     n_itens = sum(len(v) for v in itens.values())
     n_ref = sum(i["reforcada"] for v in itens.values() for i in v)
-    diario.diga(f"bloco {nb}: revisão de {n_itens} itens ({n_ref} reforçados) · Opus {len(pedidos_r['opus'])} e Sonnet "
-                f"{len(pedidos_r['sonnet'])} processos · evidências que não conferem: {falhas}", etapa=2, nivel="ok")
+    diario.diga(f"bloco {nb}: revisão de {n_itens} itens ({n_ref} reforçados) · reforçada ({_nome(rev_reforcada)}) "
+                f"{len(pedidos_r['opus'])} e comum (Sonnet) {len(pedidos_r['sonnet'])} processos · "
+                f"evidências que não conferem: {falhas}", etapa=2, nivel="ok")
 
-    trabalhos = [(f"revisao-{g}-{nb}", REVISOR if g == "opus" else REVISOR_COMUM, pedidos_r[g]) for g in ("opus", "sonnet")
-                 if pedidos_r[g]]
+    etapa_ref = "reforcada" if no_sonnet else "opus"
+    trabalhos = [(f"revisao-{etapa_ref if g == 'opus' else g}-{nb}", rev_reforcada if g == "opus" else REVISOR_COMUM,
+                  pedidos_r[g]) for g in ("opus", "sonnet") if pedidos_r[g]]
     rev = rod.executar(trabalhos, 3, cli) if trabalhos else {}
     revisados: dict[str, dict[str, dict]] = {}
     for etapa, regs in rev.items():
@@ -610,7 +621,11 @@ def rodar_bloco(rod: Rodada, cli, bloco: list[dict], nb: int, nblocos: int, resp
                 revisados.setdefault(k, {})[i["pergunta"]] = i
     return [consolidar(p, res["a"].get(p["processo_numeros"]), res["b"].get(p["processo_numeros"]),
                        revisados.get(p["processo_numeros"], {}), itens[p["processo_numeros"]],
-                       resp.get(p["processo_numeros"], {}), nome) for p in bloco]
+                       resp.get(p["processo_numeros"], {}), nome, _nome(rev_reforcada)) for p in bloco]
+
+
+def _nome(modelo: str) -> str:
+    return "Opus" if "opus" in modelo else "Sonnet"
 
 
 def gravar(linhas: list[dict], arq: Path) -> None:
@@ -654,13 +669,14 @@ def main(args: list[str]) -> int:
         return 0
     todos = "--todos" in args
     so_fisc = "--so-fiscalizacao" in args
-    args = [a for a in args if a not in ("--todos", "--so-fiscalizacao")]
+    ref_sonnet = "--reforcada-sonnet" in args
+    args = [a for a in args if a not in ("--todos", "--so-fiscalizacao", "--reforcada-sonnet")]
     if not todos and "--piloto" not in opc and "--rodada" not in opc:
         raise SystemExit("diga --piloto N, --todos ou --rodada <nome> (para retomar)")
     return rodar(args[0], opc.get("--pasta"), int(opc["--piloto"]) if "--piloto" in opc else None, opc.get("--rodada"),
                  int(opc["--desde"]) if "--desde" in opc else None,
                  float(opc["--orcamento"]) if "--orcamento" in opc else None,
-                 int(opc["--ate"]) if "--ate" in opc else None, so_fisc)
+                 int(opc["--ate"]) if "--ate" in opc else None, so_fisc, ref_sonnet)
 
 
 if __name__ == "__main__":

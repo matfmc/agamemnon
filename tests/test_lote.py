@@ -100,6 +100,10 @@ def test_revisao_quando_leituras_discordam_e_consolidacao():
                             a, b, rev, itens, {}, "piloto")
     assert linha["p17_valor"] == "sim" and linha["p17_fonte"] == "revisão (Sonnet)" and linha["p17_revisao"] == "leitura_a"
     assert set(lote.COLUNAS) == set(linha)
+    itens_r = [dict(itens[0], reforcada=True)]
+    linha_s = lote.consolidar({"processo": "99999.000001/2026-00", "processo_numeros": "99999000001202600", "ano": "2026"},
+                              a, b, rev, itens_r, {}, "caixa", "Sonnet")
+    assert linha_s["p17_fonte"] == "revisão reforçada (Sonnet)"
 
 
 def test_escolha_por_prioridade_e_ano():
