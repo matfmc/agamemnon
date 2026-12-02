@@ -54,6 +54,10 @@ CENTRAL = re.compile(r"^\s*(auto de infra|decis[ãa]o|julgamento|despacho decis|
 CHAVE = re.compile(r"prescri|convers[ãa]o|\bPRAD\b|recupera[çc][ãa]o de [áa]rea|alega[çc][õo]es finais|"
                    r"ci[êe]ncia|julg|homolog|embarg|apreens|\bPFE\b|procuradoria", _I)
 FORA = ("NÃO OBTEVE ACESSO", "cancelad")
+# andamentos que ficam com a descrição no pacote compacto da revisão
+ANDAMENTO_CHAVE = re.compile(r"julg|decis|homolog|prescri|notifica|ci[êe]ncia|intima|edital|aviso de recebimento|"
+                             r"recurso|defesa|alega|\bPFE\b|procuradoria|convers|arquiv|concluí|conclu[ií]do|"
+                             r"inscri|d[íi]vida ativa|cadin", _I)
 
 # por pergunta: títulos que importam e palavras-chave no texto, para o pacote da revisão
 _DECISAO = r"decis[ãa]o|julgamento|recurso|homolog|despacho decis|resumo|extrato|certid[ãa]o"
@@ -150,12 +154,23 @@ def montar(proc: dict, documentos: Path | None = None, ordem: str = "recente", f
               f"{len(proc['andamentos'])} andamentos",
               "", "== ÍNDICE DOS DOCUMENTOS ([ordem] SEI · data de entrada · unidade geradora · título), na ordem do processo"]
     partes += [_linha_doc(d) for d in sorted(docs, key=lambda d: int(d.get("ordem") or 0))]
-    partes += ["", "== ANDAMENTOS (data e hora · unidade · descrição), do mais antigo para o mais novo"]
+    linhas_and = []
     for a in proc["andamentos"]:
         desc = " ".join((a.get("descricao") or "").split())
         if len(desc) > DESCRICAO_ANDAMENTO:
             desc = desc[:DESCRICAO_ANDAMENTO] + "…"
-        partes.append(f"{a.get('data_hora') or '-'} · {a.get('unidade') or '-'} · {desc}")
+        linhas_and.append((a, f"{a.get('data_hora') or '-'} · {a.get('unidade') or '-'} · {desc}"))
+    # Na revisão com teto, se os andamentos passarem da metade do teto, os que não têm palavra-chave
+    # (das perguntas em revisão ou de decisão, ciência e prazo) ficam só com data e unidade: as
+    # datas continuam todas lá (a pergunta 19 conta os intervalos).
+    compacto = (foco is not None and teto_pacote and sum(len(l) + 1 for _, l in linhas_and) > teto_pacote // 2)
+    partes += ["", "== ANDAMENTOS (data e hora · unidade · descrição), do mais antigo para o mais novo"
+               + (" · os sem palavra-chave vão só com data e unidade" if compacto else "")]
+    for a, linha in linhas_and:
+        desc = a.get("descricao") or ""
+        if compacto and not (ANDAMENTO_CHAVE.search(desc) or (foco["chave"] and foco["chave"].search(desc))):
+            linha = f"{(a.get('data_hora') or '-')[:10]} · {a.get('unidade') or '-'}"
+        partes.append(linha)
     rotulo = {"recente": "do mais recente para o mais antigo",
               "prioridade": "primeiro decisões, resumos e relatórios (do mais recente para o mais antigo), depois os demais",
               "direta": "na ordem do processo"}.get(ordem, ordem)

@@ -16,6 +16,7 @@ param(
     [int]$Ate = 0,
     [switch]$SoFiscalizacao,
     [switch]$ReforcadaSonnet,
+    [switch]$RevisaoEnxuta,
     [double]$Orcamento = 0,
     [string]$Pasta,
     [string]$ItemChave = 'chave api Claude',
@@ -44,6 +45,7 @@ if ($Desde) { $argumentos += @('--desde', $Desde) }
 if ($Ate) { $argumentos += @('--ate', $Ate) }
 if ($SoFiscalizacao) { $argumentos += '--so-fiscalizacao' }
 if ($ReforcadaSonnet) { $argumentos += '--reforcada-sonnet' }
+if ($RevisaoEnxuta) { $argumentos += '--revisao-enxuta' }
 if ($Orcamento) { $argumentos += @('--orcamento', $Orcamento.ToString([Globalization.CultureInfo]::InvariantCulture)) }
 if ($Pasta) { $argumentos += @('--pasta', $Pasta) }
 & uv @argumentos

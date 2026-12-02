@@ -121,6 +121,30 @@ def test_escolha_por_prioridade_e_ano():
     assert piloto == lote.escolher(tabela, resp, 6, 2022)        # estável
 
 
+def test_revisao_enxuta_so_com_conflito():
+    a = {f"p{n}": _r("") for n in lote.NUMS} | {"p17": _r("sim", "baixa"), "p03": _r("sim"), "p04": _r("não")}
+    b = {f"p{n}": _r("") for n in lote.NUMS} | {"p17": _r("sim"), "p03": _r("sim"), "p04": _r("sim")}
+    resp = {"p03_embargo": "não", "p03_fonte": "gaijul"}
+    cheia = {i["pergunta"] for i in lote.itens_de_revisao(a, b, resp, {"p17": False}, {})}
+    enx = lote.itens_de_revisao(a, b, resp, {"p17": False}, {}, enxuta=True)
+    assert "p17" in cheia and "p17" not in {i["pergunta"] for i in enx}    # só confiança/evidência: não revisa
+    assert {i["pergunta"] for i in enx} == {"p03", "p04"}                  # GAIJUL diverge; A e B discordam
+    assert next(i for i in enx if i["pergunta"] == "p03")["reforcada"]
+
+
+def test_revisao_com_teto_compacta_andamentos(tmp_path):
+    proc, docs = _proc(tmp_path)
+    proc["andamentos"] = [{"data_hora": f"2015-01-{d:02d} 10:00", "unidade": "UC-X",
+                           "descricao": "Processo remetido pela unidade " + "z" * 140} for d in range(1, 29)]
+    proc["andamentos"][5]["descricao"] = "Decisão de julgamento homologada"
+    foco = pacotes.foco_de(["p11"], set())
+    cheio, _ = pacotes.montar(proc, docs, "recente", foco)
+    compacto, _ = pacotes.montar(proc, docs, "recente", foco, teto_pacote=6_000)
+    assert "z" * 100 in cheio and "z" * 100 not in compacto
+    assert "Decisão de julgamento homologada" in compacto                 # andamento com palavra-chave fica
+    assert all(f"2015-01-{d:02d}" in compacto for d in range(1, 29))     # todas as datas ficam
+
+
 def test_escolha_ate_e_so_fiscalizacao():
     tabela = [{"processo_numeros": f"9999900000{i:02d}2026{i:02d}", "ano": str(2018 + i % 8)} for i in range(32)]
     resp = {p["processo_numeros"]: {"p01_e_auto": "sim" if i % 3 else "não"} for i, p in enumerate(tabela)}
