@@ -60,6 +60,34 @@ def test_quinquenal_usa_a_faixa_do_artigo():
     assert faixa["situacao"] == "depende de leitura"                        # 5 prescreve, 8 não
 
 
+def _proc(docs):
+    return {"processo": "99999.000001/2018-00", "processo_numeros": "99999000001201800", "ano": "2018",
+            "documentos": [{"tipo": "DOCUMENTO", "sei": s, "titulo": t, "data": d, "situacao": "baixado"}
+                           for s, t, d in docs], "andamentos": []}
+
+
+def test_leitura_do_modelo_decide_e_anula():
+    proc = _proc([("1", "Auto de Infração 1", "2018-01-10"), ("2", "Relatório de Fiscalização 1", "2018-01-12"),
+                  ("3", "Despacho Interlocutório 3", "2019-06-01"), ("4", "Julgamento - 1ª Instância 9", "2020-01-10"),
+                  ("5", "Decisão 187 (5)", "2022-12-01")])
+    modelo = {"p20_valor": "2018-01-10"}
+    r0, _ = P.analisar(proc, modelo, [], None, date(2023, 7, 1))
+    assert r0["intercorrente"] == "depende de leitura" and r0["_ler"] == {"5"}      # só a decisão decide
+    assert r0["quinquenal"] == "não prescrito"
+    instrucao = {"item_quadro": "9", "tipo_ato": "Despacho que pede instrução", "interrompe_intercorrente": "S",
+                 "interrompe_quinquenal": "S", "data_do_ato": "", "anula_atos": False, "atos_anulados": "",
+                 "justificativa": "", "evidencia": ""}
+    anula = dict(instrucao, item_quadro="36", tipo_ato="Decisão de 2ª instância", interrompe_quinquenal="N",
+                 anula_atos=True, atos_anulados="julgamento de 1ª instância")
+    lidos = {P.chave_doc(proc, "3"): instrucao, P.chave_doc(proc, "5"): anula}
+    r, docs = P.analisar(proc, modelo, [], None, date(2023, 7, 1), lidos)
+    assert r["documentos_lidos_pelo_modelo"] == 2 and r["_ler"] == set()
+    assert r["intercorrente"] == "não prescrito"                                    # a decisão interrompe
+    # com a anulação, despacho e julgamento não interrompem a quinquenal: conta do relatório de 2018
+    assert r["anulacao"] and r["quinquenal"] == "prescrito" and r["quinquenal_desde"].startswith("12/01/2018")
+    assert next(d for d in docs if d["sei"] == "3")["lido_pelo_modelo"] == "sim"
+
+
 def test_prazo_pelo_artigo_e_bioma(tmp_path):
     proc = {"documentos": []}
     assert P.artigos_e_prazo(proc, [{"artigo_1": "ART-91"}], None) == (["91"], "GAIJUL", (12, 12))

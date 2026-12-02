@@ -2,6 +2,15 @@
 
     uv run python -m agamemnon.prescricao "EI CT Itaituba"
     uv run python -m agamemnon.prescricao "EI CT Itaituba" --pasta D:\\outro\\lugar
+    uv run python -m agamemnon.prescricao "EI CT Itaituba" --ler --orcamento 5     # lê os decisivos (Haiku)
+    uv run python -m agamemnon.prescricao "EI CT Itaituba" --rodada <nome>        # retoma a leitura
+
+Com `--ler` (precisa de ANTHROPIC_API_KEY e ANTHROPIC_WORKSPACE_ID, como no `agamemnon.lote`), os
+documentos `?` que decidem um "depende de leitura" (e as decisões entre um julgamento de 1ª
+instância e outro, para achar anulação) vão ao Haiku 5.5, um por pedido, com as regras de
+`agente/prescricao.md`; o efeito lido troca o efeito pelo título e a conta é refeita. Ler pode
+tornar outro `?` decisivo: lê de novo, até `RODADAS_LEITURA` vezes. Documento sem texto (imagem sem
+OCR) não vai. Tudo fica em `<caixa>/prescricao/<rodada>/`.
 
 Lê a `tabela-processos-*.csv` mais recente da caixa (árvore e andamentos), as respostas do modelo
 (`modelo/caixa-*`) e o GAIJUL, e grava, ao lado da tabela:
@@ -273,11 +282,25 @@ def lavratura(proc: dict, modelo: dict, autos: list[dict], atos_auto: list[Ato])
     return None, ""
 
 
-def analisar(proc: dict, modelo: dict, autos: list[dict], documentos: Path | None, ref: date) -> tuple[dict, list[dict]]:
+def chave_doc(proc: dict, sei: str) -> str:
+    return f"{proc['processo_numeros']}-{re.sub(r'[^0-9A-Za-z]', '', sei or '')}"
+
+
+def classe_lida(lido: dict) -> Classe:
+    return Classe(lido.get("item_quadro", ""), f"{lido.get('tipo_ato') or 'Ato'} (lido pelo modelo)",
+                  lido.get("interrompe_intercorrente", "?"), lido.get("interrompe_quinquenal", "?"))
+
+
+def analisar(proc: dict, modelo: dict, autos: list[dict], documentos: Path | None, ref: date,
+             lidos: dict[str, dict] | None = None) -> tuple[dict, list[dict]]:
+    """A linha do processo e a linha do tempo. `lidos`: documentos já lidos pelo modelo (por
+    `chave_doc`), que trocam o efeito pelo título pelo efeito lido no conteúdo."""
+    lidos = lidos or {}
     assinado = _assinaturas(proc["andamentos"])
     atos: list[Ato] = []
     linhas_doc = []
     gabarito = []
+    anulacoes: list[tuple[date, str]] = []
     for d in proc["documentos"]:
         if d.get("tipo") != "DOCUMENTO":
             continue
@@ -286,6 +309,14 @@ def analisar(proc: dict, modelo: dict, autos: list[dict], documentos: Path | Non
         classe = classificar(titulo)
         quando = _data(assinado.get(d.get("sei") or "") or d.get("data") or "")
         fonte_data = "assinatura" if assinado.get(d.get("sei") or "") else "entrada na árvore"
+        lido = lidos.get(chave_doc(proc, d.get("sei") or ""))
+        if lido:
+            classe = classe_lida(lido)
+            data_ato = _data(lido.get("data_do_ato") or "")
+            if data_ato and quando and abs((data_ato - quando).days) <= 400:   # recebimento de AR, por exemplo
+                quando, fonte_data = data_ato, "lida no documento"
+            if lido.get("anula_atos") and quando:
+                anulacoes.append((quando, lido.get("atos_anulados") or ""))
         if classe.rotulo == "Análise ou declaração de prescrição":
             gabarito.append(_sem_sei(titulo))
         linhas_doc.append({"processo": proc["processo"], "processo_numeros": proc["processo_numeros"],
@@ -293,7 +324,9 @@ def analisar(proc: dict, modelo: dict, autos: list[dict], documentos: Path | Non
                            "data": quando.isoformat() if quando else "", "fonte_data": fonte_data,
                            "item_quadro": classe.item, "classe": classe.rotulo,
                            "interrompe_intercorrente": classe.inter, "interrompe_quinquenal": classe.quinq,
-                           "cancelado": "sim" if cancelado else ""})
+                           "cancelado": "sim" if cancelado else "", "lido_pelo_modelo": "sim" if lido else "",
+                           "justificativa": (lido or {}).get("justificativa", ""),
+                           "evidencia": (lido or {}).get("evidencia", "")})
         if quando and not cancelado:
             atos.append(Ato(quando, d.get("sei") or "", _sem_sei(titulo), classe))
 
@@ -315,6 +348,15 @@ def analisar(proc: dict, modelo: dict, autos: list[dict], documentos: Path | Non
     lav = Ato(inicio, autos_sei[0].sei if autos_sei else "", "Lavratura do Auto de Infração", LAVRATURA)
     linha = sorted([lav] + [a for a in atos if a.classe != LAVRATURA and inicio <= a.data <= fim],
                    key=lambda a: a.data)
+    # Decisão que anulou atos (lida pelo modelo): como nos relatórios da caixa, os atos entre os
+    # relatórios iniciais e a anulação deixam de interromper a propriamente dita.
+    r["anulacao"] = " | ".join(f"{d:%d/%m/%Y}: {t}" for d, t in anulacoes)
+    if anulacoes:
+        ate_anul = max(d for d, _ in anulacoes)
+        iniciais = [a.data for a in linha if a.classe.item in ("1", "2")]
+        corte = max(iniciais) if iniciais else inicio
+        linha = [Ato(a.data, a.sei, a.titulo, Classe(a.classe.item, a.classe.rotulo, a.classe.inter, "N"))
+                 if corte < a.data < ate_anul else a for a in linha]
     calc = calcular(linha, fim, prazo)
     # Processo físico digitalizado: os atos de antes da digitalização estão dentro do PDF, sem data
     # na árvore. Lapso que chega até a digitalização (ou a contém) não é prescrição, é falta de dado.
@@ -340,11 +382,20 @@ def analisar(proc: dict, modelo: dict, autos: list[dict], documentos: Path | Non
                       (a.classe.rotulo.startswith("Proposta") and instancia(a.titulo) == "1"))
     refeito = len(primeira) > 1 and (primeira[-1] - primeira[0]).days > 180
     r["julgamento_refeito"] = "sim" if refeito else ""
-    if refeito and r["quinquenal"] == "não prescrito":
+    # o que falta ler para decidir: os decisivos dos lapsos e, no julgamento refeito, as decisões
+    # entre um julgamento e outro (para ver se houve anulação)
+    ler = [a for nome in ("intercorrente", "quinquenal") if calc[nome]["situacao"] == "depende de leitura"
+           for a in calc[nome]["decisivos"]]
+    decisoes = [a for a in linha if refeito and primeira[0] <= a.data <= primeira[-1]
+                and (a.classe.item in ("32", "36") or a.titulo.lower().startswith("decis"))]
+    ja_lidas = all(chave_doc(proc, a.sei) in lidos for a in decisoes)
+    if refeito and r["quinquenal"] == "não prescrito" and not (decisoes and ja_lidas):
         r["quinquenal"] = "depende de leitura"
         r["quinquenal_decisivos"] = "julgamento de 1ª instância refeito: ver se houve anulação · " + " | ".join(
-            f"{a.data:%d/%m/%Y} {a.titulo}" for a in linha if primeira[0] <= a.data <= primeira[-1]
-            and (a.classe.item in ("32", "36") or a.classe.rotulo.startswith("Proposta") or a.titulo.lower().startswith("decis")))
+            f"{a.data:%d/%m/%Y} {a.titulo}" for a in decisoes)
+        ler += decisoes
+    r["_ler"] = {a.sei for a in ler if a.sei and chave_doc(proc, a.sei) not in lidos}
+    r["documentos_lidos_pelo_modelo"] = sum(1 for a in linha if chave_doc(proc, a.sei) in lidos)
     r["cabe_novo_auto"] ="sim" if r["intercorrente"] == "prescrito" and r["quinquenal"] == "não prescrito" else ""
     r["modelo_p10_prescricao"] = modelo.get("p10_valor", "")
     r["modelo_p19_intervalos_3_anos"] = modelo.get("p19_valor", "")
@@ -353,14 +404,44 @@ def analisar(proc: dict, modelo: dict, autos: list[dict], documentos: Path | Non
 
 COLUNAS = ["processo", "processo_numeros", "ano", "e_auto", "autos_gaijul", "data_lavratura", "fonte_lavratura",
            "artigos", "fonte_artigos", "prazo_quinquenal", "transito_em_julgado", "data_referencia",
-           "processo_fisico", "julgamento_refeito",
+           "processo_fisico", "julgamento_refeito", "anulacao", "documentos_lidos_pelo_modelo",
            "intercorrente", "intercorrente_data", "intercorrente_data_sem_suspensao", "intercorrente_desde",
            "intercorrente_ate", "intercorrente_decisivos",
            "quinquenal", "quinquenal_data", "quinquenal_data_sem_suspensao", "quinquenal_desde", "quinquenal_ate",
            "quinquenal_decisivos",
            "cabe_novo_auto", "prescricao_ja_tratada_no_processo", "modelo_p10_prescricao", "modelo_p19_intervalos_3_anos"]
 COLUNAS_DOC = ["processo", "processo_numeros", "ordem", "sei", "titulo", "data", "fonte_data", "item_quadro", "classe",
-               "interrompe_intercorrente", "interrompe_quinquenal", "cancelado"]
+               "interrompe_intercorrente", "interrompe_quinquenal", "cancelado", "lido_pelo_modelo", "justificativa",
+               "evidencia"]
+
+# ---------------------------------------------------------------- leitura dos decisivos pelo modelo
+TETO_TEXTO = 20_000     # caracteres do documento enviados ao modelo
+RODADAS_LEITURA = 3     # depois de ler, outro "?" pode passar a decidir: lê de novo, até 3 vezes
+SCHEMA_DOC = {
+    "type": "object", "additionalProperties": False,
+    "required": ["item_quadro", "tipo_ato", "interrompe_intercorrente", "interrompe_quinquenal", "data_do_ato",
+                 "anula_atos", "atos_anulados", "justificativa", "evidencia"],
+    "properties": {
+        "item_quadro": {"type": "string", "description": "número do item do quadro, ou vazio"},
+        "tipo_ato": {"type": "string", "description": "o que o documento é, em poucas palavras"},
+        "interrompe_intercorrente": {"type": "string", "enum": ["S", "N"]},
+        "interrompe_quinquenal": {"type": "string", "enum": ["S", "N"]},
+        "data_do_ato": {"type": "string", "description": "AAAA-MM-DD do ato ou do recebimento comprovado, ou vazio"},
+        "anula_atos": {"type": "boolean"},
+        "atos_anulados": {"type": "string"},
+        "justificativa": {"type": "string"},
+        "evidencia": {"type": "string", "description": "trecho literal curto do documento"},
+    },
+}
+
+
+def pedido_doc(proc: dict, d: dict, texto: str, sistema: str) -> dict:
+    from .lote import LEITOR, _pedido
+    corte = f"\n[… cortado: {len(texto):,} caracteres no total]" if len(texto) > TETO_TEXTO else ""
+    conteudo = (f"PROCESSO {proc['processo']} · tipo: {proc.get('tipo_processo') or '-'}\n"
+                f"DOCUMENTO: {d.get('titulo') or '-'} · entrou na árvore em {d.get('data') or '-'} · "
+                f"unidade {d.get('unidade') or '-'}\n\n{texto[:TETO_TEXTO]}{corte}")
+    return _pedido(LEITOR, sistema, conteudo, SCHEMA_DOC, "low")
 
 
 def gravar(linhas: list[dict], colunas: list[str], arq: Path) -> None:
@@ -370,10 +451,12 @@ def gravar(linhas: list[dict], colunas: list[str], arq: Path) -> None:
         w.writerows(linhas)
 
 
-def rodar(origem: str, pasta: str | None = None, so_autos: bool = True) -> int:
+def rodar(origem: str, pasta: str | None = None, so_autos: bool = True, ler: bool = False,
+          rodada: str | None = None, orcamento: float | None = None) -> int:
     config.escolher_dados(pasta)
     da_caixa = config.CAIXAS / _pasta(origem)
-    diario = Diario("agamemnon", LOGS, tarefa=f"Análise de prescrição, caixa {origem} (sem ir ao SEI, sem modelo)",
+    diario = Diario("agamemnon", LOGS, tarefa=f"Análise de prescrição, caixa {origem} (sem ir ao SEI"
+                    + (", com leitura dos decisivos pelo modelo)" if ler else ", sem modelo)"),
                     unidade="processos", etapas=ETAPAS, destino=str(da_caixa))
     try:
         arq_t = _mais_recente(da_caixa, "tabela-processos-*.csv", "a tabela de processos")
@@ -385,14 +468,58 @@ def rodar(origem: str, pasta: str | None = None, so_autos: bool = True) -> int:
         documentos = config.OMNIUS_DADOS / "documentos"
         escopo = [p for p in tabela if not so_autos or (modelo.get(p["processo_numeros"], {}).get("p01_valor") == "sim")]
         diario.diga(f"{_milhar(len(escopo))} processos com auto (pergunta 1 do modelo) de {_milhar(len(tabela))}", etapa=0)
-        linhas, docs = [], []
-        for i, p in enumerate(escopo, 1):
-            ref = _data(p.get("historico_coletado_em") or p.get("arvore_coletada_em") or "") or date.today()
-            r, ld = analisar(p, modelo.get(p["processo_numeros"], {}), gaijul.get(p["processo_numeros"], []), documentos, ref)
-            linhas.append(r)
-            docs += ld
-            diario.andamento(f"{p['processo']}: intercorrente {r['intercorrente']}, quinquenal {r['quinquenal']}",
-                             etapa=1, feitos=i, total=len(escopo), sem_linha=bool(i % 100 and i != len(escopo)))
+
+        def todos(lidos):
+            linhas, docs = [], []
+            for i, p in enumerate(escopo, 1):
+                ref = _data(p.get("historico_coletado_em") or p.get("arvore_coletada_em") or "") or date.today()
+                r, ld = analisar(p, modelo.get(p["processo_numeros"], {}), gaijul.get(p["processo_numeros"], []),
+                                 documentos, ref, lidos)
+                linhas.append(r)
+                docs += ld
+                diario.andamento(f"{p['processo']}: intercorrente {r['intercorrente']}, quinquenal {r['quinquenal']}",
+                                 etapa=1, feitos=i, total=len(escopo), sem_linha=bool(i % 100 and i != len(escopo)))
+            return linhas, docs
+
+        lidos: dict[str, dict] = {}
+        linhas, docs = todos(lidos)
+        if ler:
+            from .lote import LEITOR, Rodada, cliente
+            pasta_r = da_caixa / "prescricao" / (rodada or f"leitura-{datetime.now():%Y-%m-%d-%H%M}")
+            pasta_r.mkdir(parents=True, exist_ok=True)
+            rod = Rodada(pasta_r, diario)
+            for arq in sorted(pasta_r.glob("leitura-*.jsonl")):          # retomada: o que já voltou
+                lidos.update({k: v["resposta"] for k, v in rod.resultados(arq.stem).items()})
+            sistema = (config.AGENTE / "prescricao.md").read_text(encoding="utf-8")
+            por_num = {p["processo_numeros"]: p for p in escopo}
+            cli = None
+            for volta in range(1, RODADAS_LEITURA + 1):
+                if lidos:
+                    linhas, docs = todos(lidos)
+                pedidos, sem_texto = {}, 0
+                for r in linhas:
+                    p = por_num[r["processo_numeros"]]
+                    for d in p["documentos"]:
+                        if d.get("sei") in r.get("_ler", set()):
+                            texto = _ler(d.get("texto") or "", documentos)
+                            if texto:
+                                pedidos[chave_doc(p, d["sei"])] = pedido_doc(p, d, texto, sistema)
+                            else:
+                                sem_texto += 1
+                if not pedidos:
+                    break
+                if orcamento is not None and rod.gasto() >= orcamento:
+                    diario.diga(f"PAROU: gasto US$ {rod.gasto():.2f} chegou ao orçamento de US$ {orcamento:.2f}",
+                                nivel="aviso", etapa=1)
+                    break
+                diario.diga(f"volta {volta}: {_milhar(len(pedidos))} documentos decisivos para ler ({LEITOR})"
+                            + (f", {sem_texto} sem texto (precisam de OCR)" if sem_texto else ""), etapa=1)
+                cli = cli or cliente()
+                feitos = rod.executar([(f"leitura-{volta}", LEITOR, pedidos)], 1, cli)
+                lidos.update({k: v["resposta"] for k, v in feitos[f"leitura-{volta}"].items()})
+                diario.diga(f"volta {volta}: {_milhar(len(lidos))} lidos no total · gasto US$ {rod.gasto():.2f}",
+                            etapa=1, nivel="ok", contadores={"custo US$": round(rod.gasto(), 2)})
+            linhas, docs = todos(lidos)
         agora = f"{datetime.now():%Y-%m-%d-%H%M}"
         arq = da_caixa / f"prescricao-{agora}.csv"
         gravar(linhas, COLUNAS, arq)
@@ -413,13 +540,15 @@ def main(args: list[str]) -> int:
     if not args or "--help" in args or "-h" in args:
         print(__doc__)
         return 0
-    pasta = None
-    if "--pasta" in args:
-        i = args.index("--pasta")
-        pasta, args = args[i + 1], args[:i] + args[i + 2:]
-    todos = "--todos" in args
-    args = [a for a in args if a != "--todos"]
-    return rodar(args[0], pasta, so_autos=not todos)
+    opc = {}
+    for nome in ("--pasta", "--rodada", "--orcamento"):
+        if nome in args:
+            i = args.index(nome)
+            opc[nome], args = args[i + 1], args[:i] + args[i + 2:]
+    todos, ler = "--todos" in args, "--ler" in args
+    args = [a for a in args if a not in ("--todos", "--ler")]
+    return rodar(args[0], opc.get("--pasta"), so_autos=not todos, ler=ler or "--rodada" in opc,
+                 rodada=opc.get("--rodada"), orcamento=float(opc["--orcamento"]) if "--orcamento" in opc else None)
 
 
 if __name__ == "__main__":
