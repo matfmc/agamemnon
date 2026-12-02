@@ -88,6 +88,26 @@ def test_leitura_do_modelo_decide_e_anula():
     assert next(d for d in docs if d["sei"] == "3")["lido_pelo_modelo"] == "sim"
 
 
+def test_proximo_vencimento_conservador_e_otimista():
+    from datetime import timedelta
+    hoje = date.today()
+    lav = hoje - timedelta(days=800)          # vence em ~296 dias: faixa de 180 a 365
+    proc = _proc([("1", "Auto de Infração 1", lav.isoformat()),
+                  ("2", "Relatório de Fiscalização 1", (lav + (hoje - hoje)).isoformat()),
+                  ("3", "Despacho Interlocutório 3", hoje.replace(year=hoje.year - 1).isoformat())])
+    r, _ = P.analisar(proc, {"p20_valor": lav.isoformat()}, [], None, hoje)
+    assert r["intercorrente"] == "não prescrito"
+    assert r["vence_intercorrente"] == P.limite(lav, 3).isoformat()                 # o despacho "?" não conta
+    assert r["vence_intercorrente_otimista"] == P.limite(hoje.replace(year=hoje.year - 1), 3).isoformat()
+    assert r["vence_intercorrente_base"].endswith("Relatório de Fiscalização 1")
+    assert r["vence_primeiro_tipo"] == "intercorrente" and r["urgencia"].startswith("3")    # ~1 ano
+    assert "3" in r["_ler"]                                                         # o despacho decide a data
+    transitado = _proc([("1", "Auto de Infração 1", lav.isoformat()),
+                        ("2", "Certidão de Trânsito em Julgado 1", hoje.replace(year=hoje.year - 1).isoformat())])
+    t, _ = P.analisar(transitado, {"p20_valor": lav.isoformat()}, [], None, hoje)
+    assert "urgencia" not in t                                                       # transitou: não vence
+
+
 def test_prazo_pelo_artigo_e_bioma(tmp_path):
     proc = {"documentos": []}
     assert P.artigos_e_prazo(proc, [{"artigo_1": "ART-91"}], None) == (["91"], "GAIJUL", (12, 12))

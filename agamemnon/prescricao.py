@@ -140,6 +140,11 @@ PRAZOS = {"26": (8, 8), "34": (8, 8), "35": (8, 8), "36": (12, 12), "39": (5, 8)
           "49": (5, 8), "53": (5, 20), "59": (8, 8), "61": (5, 8), "62": (5, 12), "64": (8, 12), "67": (5, 8),
           "72": (8, 8), "73": (8, 8), "77": (8, 8), "80": (8, 8), "82": (12, 12), "91": (12, 12)}
 PRAZO_PADRAO = 5
+# Vencimento da próxima prescrição (dias a partir de hoje): faixas de urgência, e até onde vale
+# ler os "?" depois do ato-base para firmar a data.
+FAIXAS = [(0, "0 · vencida depois da coleta"), (90, "1 · menos de 90 dias"), (180, "2 · 90 a 180 dias"),
+          (365, "3 · 180 a 365 dias"), (10 ** 6, "4 · mais de 1 ano")]
+JANELA_LEITURA = 365
 
 
 def classificar(titulo: str) -> Classe:
@@ -394,6 +399,31 @@ def analisar(proc: dict, modelo: dict, autos: list[dict], documentos: Path | Non
         r["quinquenal_decisivos"] = "julgamento de 1ª instância refeito: ver se houve anulação · " + " | ".join(
             f"{a.data:%d/%m/%Y} {a.titulo}" for a in decisoes)
         ler += decisoes
+    # Próximo vencimento, para o que ainda não prescreveu e não transitou em julgado: o último ato
+    # que interrompe + o prazo. Conservador: os "?" não interrompem (vence mais cedo); otimista:
+    # interrompem. Se os dois diferem e o conservador está perto, os "?" depois da base vão ler.
+    hoje = date.today()
+    venc = []
+    for nome, campo, anos_cons, anos_ot in (("intercorrente", "inter", TRES_ANOS, TRES_ANOS),
+                                           ("quinquenal", "quinq", prazo[0], prazo[1])):
+        if transito or r[nome] != "não prescrito":
+            continue
+        firmes = [a for a in linha if getattr(a.classe, campo) == "S"]
+        todos_ = [a for a in linha if getattr(a.classe, campo) in ("S", "?")]
+        base_c, base_o = firmes[-1], todos_[-1]
+        cons, ot = limite(base_c.data, anos_cons), limite(base_o.data, anos_ot)
+        r[f"vence_{nome}"] = cons.isoformat()
+        r[f"vence_{nome}_otimista"] = ot.isoformat()
+        r[f"vence_{nome}_base"] = f"{base_c.data:%d/%m/%Y} {base_c.titulo}"
+        r[f"vence_{nome}_dias"] = (cons - hoje).days
+        venc.append((cons, nome))
+        if cons != ot and (cons - hoje).days <= JANELA_LEITURA:
+            ler += [a for a in linha if a.data > base_c.data and getattr(a.classe, campo) == "?"]
+    if venc:
+        primeiro, tipo = min(venc)
+        dias = (primeiro - hoje).days
+        r["vence_primeiro"], r["vence_primeiro_tipo"], r["vence_primeiro_dias"] = primeiro.isoformat(), tipo, dias
+        r["urgencia"] = next(rotulo for limite_dias, rotulo in FAIXAS if dias < limite_dias)
     r["_ler"] = {a.sei for a in ler if a.sei and chave_doc(proc, a.sei) not in lidos}
     r["documentos_lidos_pelo_modelo"] = sum(1 for a in linha if chave_doc(proc, a.sei) in lidos)
     r["cabe_novo_auto"] ="sim" if r["intercorrente"] == "prescrito" and r["quinquenal"] == "não prescrito" else ""
@@ -409,7 +439,10 @@ COLUNAS = ["processo", "processo_numeros", "ano", "e_auto", "autos_gaijul", "dat
            "intercorrente_ate", "intercorrente_decisivos",
            "quinquenal", "quinquenal_data", "quinquenal_data_sem_suspensao", "quinquenal_desde", "quinquenal_ate",
            "quinquenal_decisivos",
-           "cabe_novo_auto", "prescricao_ja_tratada_no_processo", "modelo_p10_prescricao", "modelo_p19_intervalos_3_anos"]
+           "cabe_novo_auto", "prescricao_ja_tratada_no_processo", "modelo_p10_prescricao", "modelo_p19_intervalos_3_anos",
+           "urgencia", "vence_primeiro", "vence_primeiro_tipo", "vence_primeiro_dias",
+           "vence_intercorrente", "vence_intercorrente_otimista", "vence_intercorrente_base", "vence_intercorrente_dias",
+           "vence_quinquenal", "vence_quinquenal_otimista", "vence_quinquenal_base", "vence_quinquenal_dias"]
 COLUNAS_DOC = ["processo", "processo_numeros", "ordem", "sei", "titulo", "data", "fonte_data", "item_quadro", "classe",
                "interrompe_intercorrente", "interrompe_quinquenal", "cancelado", "lido_pelo_modelo", "justificativa",
                "evidencia"]
@@ -529,6 +562,11 @@ def rodar(origem: str, pasta: str | None = None, so_autos: bool = True, ler: boo
             for l in linhas:
                 cont[l[nome]] = cont.get(l[nome], 0) + 1
             diario.diga(f"{nome}: " + " · ".join(f"{k} {v}" for k, v in sorted(cont.items())), etapa=2)
+        urg = {}
+        for l in linhas:
+            if l.get("urgencia"):
+                urg[l["urgencia"]] = urg.get(l["urgencia"], 0) + 1
+        diario.diga("próximo vencimento: " + " · ".join(f"{k} {v}" for k, v in sorted(urg.items())), etapa=2)
     except BaseException as e:
         diario.fim(f"interrompido: {type(e).__name__}: {str(e)[:200]}", ok=False)
         raise
