@@ -20,10 +20,9 @@ novo. Na lista, o processo que o modelo já leu mostra o valor do modelo, marcad
 da referência ou corrige o GAIJUL; o que ainda não foi lido mostra o valor sem modelo. Na aba
 Respostas vêm valor, evidência, referência e revisão do modelo, e embaixo a resposta sem modelo.
 
-A revisão humana (conferido, observação e valor corrigido, por processo e por pergunta) é
-feita na própria página e gravada por ela em `<caixa>/revisao/` (`revisao.json`, a fonte, e
-`revisao.csv`, para o Excel), fora do visualizador e dos CSVs de resposta. Ao gerar, a página
-lê o `revisao.json` e já abre com o que foi revisado.
+As respostas levantadas valem como estão: a página não tem conferência humana (conferido,
+observação ou correção). O que ajuda a pesar cada resposta é o índice de confiabilidade (nota
+de 0 a 100 por processo) e o nível de confiança, a origem e a evidência de cada pergunta.
 
 Abre com dois cliques no `index.html`, sem servidor: por isso os dados vão em `.js`, que a
 página carrega do disco (um `fetch` de arquivo local o navegador recusa). É só leitura. Tem os
@@ -199,12 +198,11 @@ def _js(chamada: str, dados, fecho: str) -> str:
 def gerar(linhas: list[dict], destino: Path, origem: str, tabela: str, ao_gravar=None,
           resp: dict[str, dict] | None = None, arquivo_respostas: str = "",
           documentos: Path | None = None, modelo: dict[str, dict] | None = None,
-          arquivo_modelo: str = "", revisao: dict | None = None, pasta_revisao: str = "") -> Path:
+          arquivo_modelo: str = "") -> Path:
     """Grava a página e os dados em `destino`. `linhas` são as da tabela, com o JSON já lido;
     `resp`, se houver, são as linhas do `respostas-*.csv` por processo (só dígitos);
     `modelo`, se houver, as do `modelo-respostas-*.csv`, também por processo;
-    `documentos`, se houver, é a pasta atual dos documentos baixados (ver `relocar`);
-    `revisao`, se houver, é o `revisao.json` da caixa, que a página junta com o que tiver no navegador."""
+    `documentos`, se houver, é a pasta atual dos documentos baixados (ver `relocar`)."""
     resp = resp or {}
     modelo = modelo or {}
     linhas = [_relocar_docs(l, documentos) for l in linhas]
@@ -229,7 +227,6 @@ def gerar(linhas: list[dict], destino: Path, origem: str, tabela: str, ao_gravar
     resumo = {"caixa": origem, "gerado_em": f"{datetime.now():%Y-%m-%d %H:%M}", "tabela": tabela,
               "respostas": arquivo_respostas if resp else "",
               "modelo": arquivo_modelo if modelo else "",
-              "revisao": revisao or {}, "pasta_revisao": pasta_revisao,
               "colunas_respostas": [{"k": c["k"], "n": c["n"], "t": c["t"], "texto": c["texto"]} for c in colunas],
               "perguntas": [{"n": n, "texto": t, "k": k, "colunas": cols} for n, t, k, cols in respostas.PERGUNTAS]
               if resp or modelo else [],
@@ -268,23 +265,6 @@ def ler_modelo(arquivo: Path) -> dict[str, dict]:
         return {l["processo_numeros"]: l for l in csv.DictReader(f, delimiter=";")}
 
 
-PASTA_REVISAO = "revisao"
-
-
-def ler_revisao(arquivo: Path) -> dict:
-    """O `revisao.json` que a página grava. Se ainda não existe, nada foi revisado. Se não abre,
-    para: gerar a página sem ele faria a página gravar por cima e perder a revisão."""
-    if not arquivo.exists():
-        return {}
-    try:
-        dados = json.loads(arquivo.read_text(encoding="utf-8-sig"))
-    except json.JSONDecodeError as e:
-        raise SystemExit(f"{arquivo} não é um JSON válido ({e}); conserte ou mova o arquivo antes de gerar a página")
-    if not isinstance(dados, dict) or not isinstance(dados.get("processos", {}), dict):
-        raise SystemExit(f"{arquivo} não tem o formato da revisão (um objeto com 'processos')")
-    return dados
-
-
 def rodar(origem: str, pasta: str | None = None, abrir: bool = False) -> int:
     config.escolher_dados(pasta)
     da_caixa = config.CAIXAS / _pasta(origem)
@@ -310,15 +290,10 @@ def rodar(origem: str, pasta: str | None = None, abrir: bool = False) -> int:
                         f"({_milhar(len(modelo))} de {_milhar(len(linhas))} processos lidos)", etapa=0)
         else:
             diario.diga("sem modelo-respostas-*.csv na caixa: a página sai sem as respostas do modelo", etapa=0)
-        pasta_rev = da_caixa / PASTA_REVISAO
-        pasta_rev.mkdir(exist_ok=True)
-        revisao = ler_revisao(pasta_rev / "revisao.json")
-        diario.diga(f"revisão: {_milhar(len(revisao.get('processos', {})))} processos revisados em {pasta_rev}"
-                    if revisao else f"revisão: nada ainda; a página grava em {pasta_rev}", etapa=0)
         pagina = gerar(linhas, destino, origem, arq.name, lambda i, l: diario.andamento(
             f"gravando {l['processo']}", etapa=1, feitos=i, total=len(linhas), sem_linha=bool(i % 200 and i != len(linhas))),
             resp, arq_resp.name if arq_resp else "", config.OMNIUS_DADOS / "documentos",
-            modelo, f"{arq_modelo.parent.name}/{arq_modelo.name}" if arq_modelo else "", revisao, str(pasta_rev))
+            modelo, f"{arq_modelo.parent.name}/{arq_modelo.name}" if arq_modelo else "")
     except BaseException as e:
         diario.fim(f"interrompido: {type(e).__name__}", ok=False)
         raise

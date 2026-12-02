@@ -198,7 +198,6 @@ Tabela, filtros e segmentação (tudo na própria página, sem servidor):
   - Da rodada de agentes: consenso das leituras A e B, revisão Sonnet, revisão Opus ou uma
     leitura só.
   - Das regras determinísticas (sem modelo).
-  - De uma correção humana.
   
   Por processo, use o segmentador "Origem das respostas" (o processo entra se tem pelo menos
   uma resposta daquela origem). Por pergunta, use o bloco "Origem desta resposta" no `▾` da
@@ -214,36 +213,10 @@ Tabela, filtros e segmentação (tudo na própria página, sem servidor):
 - **Rodapé:** totais do recorte (processos, documentos, nota média, divergências, GAIJUL
   corrigido, baixa confiança).
 
-Revisão humana (conferir, anotar e corrigir):
-
-- **Três colunas antes do processo, paradas ao rolar:**
-  - `✓` marca o processo como conferido com um clique. Um número no quadro conta as perguntas
-    conferidas.
-  - **Observação:** clique e escreva; Enter grava e Esc cancela.
-  - `✎n` conta as células corrigidas, com o antes e depois na dica.
-- **Corrigir uma célula:** duplo clique numa resposta. A célula corrigida fica azul e a dica
-  mostra o original. Apagar o texto volta ao original, e `(vazio)` grava vazio. Filtros, ordem,
-  agrupamento e CSV usam o valor corrigido.
-- **Na aba Respostas:** revisão do processo (conferido e observação) e, por pergunta,
-  "conferida", "corrigir valor" e "observação da pergunta".
-- **Filtrar pela revisão:** segmentador "Conferido" e filtros por observação e correção. Na
-  busca: `conferido=conferido`, `obs:"com observação"`, `correcao="com correção"`. Texto
-  solto também procura nas observações.
-- **Onde fica salvo:** cada alteração vai na hora para o navegador e, no Chrome ou Edge, para
-  a pasta `<caixa>\revisao\`, fora do git:
-  - `revisao.json` é a fonte.
-  - `revisao.csv`, para o Excel, tem uma linha por item: processo, pergunta ou célula, valor
-    original e corrigido, conferido, observação e data.
-  - Na primeira vez, o botão "Escolher pasta da revisão" pede a pasta `revisao` (o gerador já
-    a cria). Ao reabrir a página, o navegador pede um clique em "Liberar gravação da
-    revisão". A cor do botão diz o estado: verde gravado, amarelo falta escolher ou liberar,
-    vermelho erro.
-  - Sem suporte a pasta, o botão baixa os dois arquivos para você mover.
-- **Como as versões se juntam:** ao gerar, o visualizador lê o `revisao.json` e a página abre
-  com a revisão. A página junta arquivo e navegador por processo, ficando a alteração mais nova,
-  e relê o arquivo antes de gravar. Um `revisao.json` quebrado faz o gerador parar, em vez de
-  deixar a página gravar por cima. A revisão nunca altera o `respostas-*.csv` nem o CSV do
-  modelo.
+Sem conferência humana: as respostas levantadas valem como estão, e a página só lê. Não há
+marcar como conferido, observação nem correção de valor. Para pesar cada resposta, use o
+índice de confiabilidade e os sinais acima. A pasta `<caixa>\revisao\`, de uma versão antiga
+da página, não é mais lida.
 
 ## Respostas do formulário sem modelo
 
