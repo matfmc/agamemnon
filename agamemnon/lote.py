@@ -2,12 +2,15 @@
 
     uv run python -m agamemnon.lote "EI CT Itaituba" --piloto 20 --desde 2022
     uv run python -m agamemnon.lote "EI CT Itaituba" --todos --desde 2022 --orcamento 90
+    uv run python -m agamemnon.lote "EI CT Itaituba" --todos --ate 2021 --so-fiscalizacao --orcamento 15
     uv run python -m agamemnon.lote "EI CT Itaituba" --rodada <nome>        # retoma
 
 Precisa de ANTHROPIC_API_KEY e ANTHROPIC_WORKSPACE_ID no ambiente (o script
 `scripts\\lote-caixa.ps1` os lê do 1Password). Nada é gravado com a chave.
 
-**Quais e em que ordem.** `--desde` deixa só os processos desse ano de protocolo em diante. A
+**Quais e em que ordem.** `--desde` deixa só os processos desse ano de protocolo em diante e
+`--ate`, só os até esse ano. `--so-fiscalizacao` tira os processos sem nenhum sinal de auto nem de
+fiscalização (frequência, diárias, protocolo...). A
 ordem é a de prioridade: primeiro os autos de infração (pergunta 1 do cruzamento sem modelo),
 do ano mais antigo do escopo para o mais novo; depois os demais. A rodada anda em blocos de
 `BLOCO` processos, cada um do pacote à consolidação; antes de cada bloco, confere o gasto e para
@@ -62,6 +65,9 @@ MAX_TOKENS = 32_000
 TENTATIVAS = 3
 ESPERA = 30      # segundos entre consultas ao lote
 BLOCO = 200      # processos por bloco
+# caracteres por pacote: ~93 mil tokens (2,09 caracteres por token na rodada de 25/11), abaixo dos
+# 100 mil acima dos quais o Haiku 5.5 cobra cinco vezes mais
+TETO_PACOTE = 190_000
 # US$ por milhão de tokens, já com o desconto de 50% do lote (entrada, saída)
 PRECO = {LEITOR: (0.05, 0.25), REVISOR: (2.00, 10.00), REVISOR_COMUM: (1.00, 5.00)}
 PRECO_LONGO = {LEITOR: (0.25, 1.25)}   # Haiku 5.5 acima de 100 mil tokens de entrada
@@ -447,13 +453,20 @@ def e_auto(resp: dict) -> bool:
     return (resp.get("p01_e_auto") or "").strip().lower().startswith("sim")
 
 
-def escolher(tabela: list[dict], resp: dict[str, dict], piloto: int | None = None, desde: int | None = None) -> list[dict]:
+def escolher(tabela: list[dict], resp: dict[str, dict], piloto: int | None = None, desde: int | None = None,
+             ate: int | None = None, so_fiscalizacao: bool = False) -> list[dict]:
     """Os processos do escopo na ordem de prioridade: autos de infração primeiro, do ano mais antigo
     do escopo para o mais novo; depois os demais. O piloto pega metade com divergência no
-    cruzamento e metade sem, entre os autos do escopo, numa ordem estável."""
+    cruzamento e metade sem, entre os autos do escopo, numa ordem estável.
+
+    `ate` deixa só os processos até esse ano de protocolo. `so_fiscalizacao` tira os que não têm
+    nenhum sinal de auto nem de fiscalização (pergunta 1 do cruzamento sem modelo: GAIJUL,
+    documento Auto de Infração na árvore ou tipo de processo de fiscalização), como frequência,
+    diárias e protocolo."""
     ano = lambda p: int(p.get("ano") or 0)
-    escopo = [p for p in tabela if not desde or ano(p) >= desde]
     r = lambda p: resp.get(p["processo_numeros"], {})
+    escopo = [p for p in tabela if (not desde or ano(p) >= desde) and (not ate or ano(p) <= ate)
+              and (not so_fiscalizacao or e_auto(r(p)))]
     prioridade = lambda p: (not e_auto(r(p)), ano(p), tabela.index(p))
     if not piloto:
         return sorted(escopo, key=prioridade)
@@ -466,7 +479,8 @@ def escolher(tabela: list[dict], resp: dict[str, dict], piloto: int | None = Non
 
 
 def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome: str | None = None,
-          desde: int | None = None, orcamento: float | None = None) -> int:
+          desde: int | None = None, orcamento: float | None = None, ate: int | None = None,
+          so_fiscalizacao: bool = False) -> int:
     config.escolher_dados(pasta)
     da_caixa = config.CAIXAS / _pasta(origem)
     nome = nome or f"{'piloto' if piloto else 'caixa'}-{datetime.now():%Y-%m-%d-%H%M}"
@@ -485,9 +499,10 @@ def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome
         resp = {l["processo_numeros"]: l for l in csv.DictReader(arq_r.open(encoding="utf-8-sig"), delimiter=";")}
         tabela = list(ler_tabela(arq_t))
         if "processos" not in rod.estado:
-            escolhidos = escolher(tabela, resp, piloto, desde)
+            escolhidos = escolher(tabela, resp, piloto, desde, ate, so_fiscalizacao)
             rod.estado.update({"processos": [p["processo_numeros"] for p in escolhidos], "tabela": arq_t.name,
-                               "respostas": arq_r.name, "desde": desde, "criada": f"{datetime.now():%Y-%m-%d %H:%M}"})
+                               "respostas": arq_r.name, "desde": desde, "ate": ate, "so_fiscalizacao": so_fiscalizacao,
+                               "criada": f"{datetime.now():%Y-%m-%d %H:%M}"})
             rod.salvar()
         if orcamento is not None:
             rod.estado["orcamento"] = orcamento
@@ -498,6 +513,7 @@ def rodar(origem: str, pasta: str | None = None, piloto: int | None = None, nome
         total = len(escolhidos)
         autos = sum(e_auto(resp.get(p["processo_numeros"], {})) for p in escolhidos)
         diario.diga(f"{total} processos no escopo ({autos} autos de infração)" + (f", desde {desde}" if desde else "")
+                    + (f", até {ate}" if ate else "") + (", só fiscalização" if so_fiscalizacao else "")
                     + (f" · orçamento US$ {orcamento:.2f}" if orcamento else ""), etapa=0)
         blocos = [escolhidos[i:i + BLOCO] for i in range(0, total, BLOCO)]
         linhas, feitos_n = [], 0
@@ -537,7 +553,7 @@ def rodar_bloco(rod: Rodada, cli, bloco: list[dict], nb: int, nblocos: int, resp
     for i, p in enumerate(bloco, 1):
         k = p["processo_numeros"]
         for leitura, cfg in LEITURAS.items():
-            texto, _ = pacotes.montar(p, docs, cfg["ordem"])
+            texto, _ = pacotes.montar(p, docs, cfg["ordem"], teto_pacote=TETO_PACOTE)
             if leitura == "a":
                 textos[k] = Texto(texto)
                 (rod.pasta / "pacotes" / f"{k}.txt").write_text(texto, encoding="utf-8")
@@ -569,7 +585,7 @@ def rodar_bloco(rod: Rodada, cli, bloco: list[dict], nb: int, nblocos: int, resp
                 continue
             citados = {s for i in sel for lado in ("leitura_a", "leitura_b") for s in ((i[lado] or {}).get("sei") or [])}
             foco = pacotes.foco_de([i["pergunta"] for i in sel], citados)
-            pacote, _ = pacotes.montar(p, docs, "recente", foco)
+            pacote, _ = pacotes.montar(p, docs, "recente", foco, teto_pacote=TETO_PACOTE)
             corpo = (pacote + "\n\n== ITENS PARA REVISÃO\n"
                      + json.dumps([{c: v for c, v in i.items() if c not in ("texto", "reforcada", "julgamento")}
                                    | {"pergunta_texto": i["texto"],
@@ -624,7 +640,7 @@ def main(args: list[str]) -> int:
         print(__doc__)
         return 0
     opc = {}
-    for nome in ("--pasta", "--piloto", "--rodada", "--desde", "--orcamento"):
+    for nome in ("--pasta", "--piloto", "--rodada", "--desde", "--ate", "--orcamento"):
         if nome in args:
             i = args.index(nome)
             opc[nome], args = args[i + 1], args[:i] + args[i + 2:]
@@ -637,12 +653,14 @@ def main(args: list[str]) -> int:
         print(f"{remarcar(arq, resp)} processos com alerta em {arq}")
         return 0
     todos = "--todos" in args
-    args = [a for a in args if a != "--todos"]
+    so_fisc = "--so-fiscalizacao" in args
+    args = [a for a in args if a not in ("--todos", "--so-fiscalizacao")]
     if not todos and "--piloto" not in opc and "--rodada" not in opc:
         raise SystemExit("diga --piloto N, --todos ou --rodada <nome> (para retomar)")
     return rodar(args[0], opc.get("--pasta"), int(opc["--piloto"]) if "--piloto" in opc else None, opc.get("--rodada"),
                  int(opc["--desde"]) if "--desde" in opc else None,
-                 float(opc["--orcamento"]) if "--orcamento" in opc else None)
+                 float(opc["--orcamento"]) if "--orcamento" in opc else None,
+                 int(opc["--ate"]) if "--ate" in opc else None, so_fisc)
 
 
 if __name__ == "__main__":

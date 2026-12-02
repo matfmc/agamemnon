@@ -18,6 +18,12 @@ diferentes, para não lerem do mesmo jeito:
   informações, notas técnicas, pareceres), do mais recente para o mais antigo, depois os demais;
 - `direta`: na ordem do processo.
 
+`teto_pacote` limita o tamanho total (o lote usa 190 mil caracteres, ~93 mil tokens: acima de 100
+mil tokens de entrada o Haiku 5.5 cobra cinco vezes mais). Se o pacote passar, os cortes apertam
+em degraus: primeiro os documentos essenciais que não são centrais (termos, notificações,
+ofícios...), depois os trechos dos não essenciais e só por último os centrais (auto, decisões,
+julgamentos, resumos, relatórios, pareceres e o último documento).
+
 `foco` monta o pacote menor da revisão: índice e andamentos completos, mas texto só dos
 documentos citados pelas leituras, dos que o título liga às perguntas em revisão e trechos dos que
 têm as palavras-chave delas. Os demais aparecem só no índice.
@@ -43,6 +49,8 @@ ESSENCIAL = re.compile(
 # os que reúnem o processo: vão primeiro na ordem `prioridade`
 AGREGADOR = re.compile(r"^\s*(decis[ãa]o|julgamento|despacho decis|resumo|extrato|relat[óo]rio|informa[çc][ãa]o|"
                        r"nota t[ée]cnica|parecer|cota|certid[ãa]o)", _I)
+# os centrais para o formulário: são os últimos a serem cortados quando o pacote passa do teto
+CENTRAL = re.compile(r"^\s*(auto de infra|decis[ãa]o|julgamento|despacho decis|resumo|extrato|relat[óo]rio|parecer)", _I)
 CHAVE = re.compile(r"prescri|convers[ãa]o|\bPRAD\b|recupera[çc][ãa]o de [áa]rea|alega[çc][õo]es finais|"
                    r"ci[êe]ncia|julg|homolog|embarg|apreens|\bPFE\b|procuradoria", _I)
 FORA = ("NÃO OBTEVE ACESSO", "cancelad")
@@ -130,8 +138,10 @@ def _ordenar(docs: list[dict], ordem: str) -> list[dict]:
     return recente
 
 
-def montar(proc: dict, documentos: Path | None = None, ordem: str = "recente", foco: dict | None = None) -> tuple[str, dict]:
-    """O texto do pacote e um resumo do que entrou (para o registro da rodada)."""
+def montar(proc: dict, documentos: Path | None = None, ordem: str = "recente", foco: dict | None = None,
+           teto_pacote: int | None = None) -> tuple[str, dict]:
+    """O texto do pacote e um resumo do que entrou (para o registro da rodada). `teto_pacote`
+    (caracteres) aperta os cortes até o pacote caber, se der; `resumo["aperto"]` diz o degrau."""
     docs = [d for d in proc["documentos"] if entra(d)]
     fora = len(proc["documentos"]) - len(docs)
     ult = ultimo(docs)
@@ -150,42 +160,63 @@ def montar(proc: dict, documentos: Path | None = None, ordem: str = "recente", f
               "prioridade": "primeiro decisões, resumos e relatórios (do mais recente para o mais antigo), depois os demais",
               "direta": "na ordem do processo"}.get(ordem, ordem)
     partes += ["", f"== TEXTO DOS DOCUMENTOS ({rotulo})" + (" · PACOTE DA REVISÃO: só os documentos ligados aos itens" if foco else "")]
-    resumo = {"documentos": len(docs), "fora": fora, "inteiros": 0, "cortados": 0, "em_trechos": 0, "sem_texto": 0}
-    blocos = []
-    for d in _ordenar(docs, ordem):
-        titulo = d.get("titulo") or ""
-        cab = "--- " + _linha_doc(d)
-        if foco is not None:
-            citado = re.sub(r"\D", "", d.get("sei") or "") in foco["seis"]
-            pelo_titulo = bool(foco["titulo"] and foco["titulo"].search(titulo))
-            inteiro = citado or pelo_titulo or d is ult
-            chave = foco["chave"]
-            if not inteiro and not chave:
-                continue
-        else:
-            inteiro = bool(ESSENCIAL.search(titulo)) or d is ult
-            chave = CHAVE
-        texto = _ler(d.get("texto") or "", documentos)
-        if not texto:
-            if inteiro:
-                resumo["sem_texto"] += 1
-                blocos.append(f"{cab} · SEM TEXTO (imagem sem OCR, erro ou vazio)")
-            continue
-        if inteiro:
-            if len(texto) > TETO_DOC:
-                resumo["cortados"] += 1
-                blocos.append(f"{cab} · CORTADO: primeiros {TETO_DOC:,} de {len(texto):,} caracteres\n{texto[:TETO_DOC]}")
+    textos = {id(d): _ler(d.get("texto") or "", documentos) for d in docs}
+
+    def blocos_com(teto_outros: int, teto_central: int, com_trechos: bool) -> tuple[list[str], dict]:
+        resumo = {"documentos": len(docs), "fora": fora, "inteiros": 0, "cortados": 0, "em_trechos": 0, "sem_texto": 0}
+        blocos = []
+        for d in _ordenar(docs, ordem):
+            titulo = d.get("titulo") or ""
+            cab = "--- " + _linha_doc(d)
+            if foco is not None:
+                citado = re.sub(r"\D", "", d.get("sei") or "") in foco["seis"]
+                pelo_titulo = bool(foco["titulo"] and foco["titulo"].search(titulo))
+                inteiro = citado or pelo_titulo or d is ult
+                chave = foco["chave"]
+                if not inteiro and not chave:
+                    continue
             else:
-                resumo["inteiros"] += 1
-                blocos.append(f"{cab} · INTEIRO\n{texto}")
-        else:
-            achados = trechos(texto, chave)
-            if achados:
-                resumo["em_trechos"] += 1
-                blocos.append(f"{cab} · SÓ TRECHOS com palavras-chave ({len(texto):,} caracteres no total)\n"
-                              + "\n[…]\n".join(achados))
-            elif foco is None:
-                blocos.append(f"{cab} · TEXTO OMITIDO: sem palavra-chave ({len(texto):,} caracteres)")
+                inteiro = bool(ESSENCIAL.search(titulo)) or d is ult
+                chave = CHAVE
+            texto = textos[id(d)]
+            if not texto:
+                if inteiro:
+                    resumo["sem_texto"] += 1
+                    blocos.append(f"{cab} · SEM TEXTO (imagem sem OCR, erro ou vazio)")
+                continue
+            if inteiro:
+                teto = teto_central if (d is ult or CENTRAL.search(titulo)) else teto_outros
+                if len(texto) > teto:
+                    resumo["cortados"] += 1
+                    blocos.append(f"{cab} · CORTADO: primeiros {teto:,} de {len(texto):,} caracteres\n{texto[:teto]}")
+                else:
+                    resumo["inteiros"] += 1
+                    blocos.append(f"{cab} · INTEIRO\n{texto}")
+            else:
+                achados = trechos(texto, chave) if com_trechos else []
+                if achados:
+                    resumo["em_trechos"] += 1
+                    blocos.append(f"{cab} · SÓ TRECHOS com palavras-chave ({len(texto):,} caracteres no total)\n"
+                                  + "\n[…]\n".join(achados))
+                elif foco is None:
+                    motivo = "sem palavra-chave" if com_trechos else "pacote no limite de tamanho"
+                    blocos.append(f"{cab} · TEXTO OMITIDO: {motivo} ({len(texto):,} caracteres)")
+        return blocos, resumo
+
+    # Sem `teto_pacote`, ou se couber, vai como sempre. Se passar, aperta em degraus, do que menos
+    # pesa nas respostas para o que mais pesa: o corte dos documentos que não são centrais, depois
+    # os trechos dos não essenciais e, por último, o corte dos centrais. O degrau não depende de
+    # `ordem`, e as duas leituras recebem o mesmo conteúdo.
+    degraus = [(TETO_DOC, TETO_DOC, True)]
+    if teto_pacote:
+        degraus += [(t, TETO_DOC, True) for t in (20_000, 10_000, 5_000, 2_000)]
+        degraus += [(2_000, TETO_DOC, False)] + [(2_000, t, False) for t in (20_000, 10_000, 5_000)]
+    base = len("\n".join(partes)) + 1
+    for nivel, (t_outros, t_central, com_trechos) in enumerate(degraus):
+        blocos, resumo = blocos_com(t_outros, t_central, com_trechos)
+        if not teto_pacote or base + len("\n".join(blocos)) <= teto_pacote:
+            break
     texto = "\n".join(partes + blocos)
     resumo["caracteres"] = len(texto)
+    resumo["aperto"] = nivel
     return texto, resumo

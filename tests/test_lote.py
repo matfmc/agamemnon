@@ -117,6 +117,40 @@ def test_escolha_por_prioridade_e_ano():
     assert piloto == lote.escolher(tabela, resp, 6, 2022)        # estável
 
 
+def test_escolha_ate_e_so_fiscalizacao():
+    tabela = [{"processo_numeros": f"9999900000{i:02d}2026{i:02d}", "ano": str(2018 + i % 8)} for i in range(32)]
+    resp = {p["processo_numeros"]: {"p01_e_auto": "sim" if i % 3 else "não"} for i, p in enumerate(tabela)}
+    antigos = lote.escolher(tabela, resp, ate=2021)
+    assert antigos and all(int(p["ano"]) <= 2021 for p in antigos)
+    assert any(not lote.e_auto(resp[p["processo_numeros"]]) for p in antigos)
+    fisc = lote.escolher(tabela, resp, ate=2021, so_fiscalizacao=True)
+    assert fisc and all(lote.e_auto(resp[p["processo_numeros"]]) for p in fisc)
+    assert len(fisc) == sum(lote.e_auto(resp[p["processo_numeros"]]) for p in antigos)
+
+
+def test_pacote_aperta_ate_caber_no_teto(tmp_path):
+    proc, docs = _proc(tmp_path)
+    pasta = docs / "99999000001202600"
+    (pasta / "6.txt").write_text("Termo de embargo " + "t" * 30_000, encoding="utf-8")
+    (pasta / "1.txt").write_text("AUTO DE INFRAÇÃO nº 123456-B " + "a" * 30_000, encoding="utf-8")
+    novo = dict(proc["documentos"][0], ordem="0", sei="1000006", titulo="Termo de Embargo 2",
+                texto=str(pasta / "6.txt"))
+    proc["documentos"].append(novo)
+    livre, r0 = pacotes.montar(proc, docs)
+    assert r0["aperto"] == 0 and "t" * 25_000 in livre
+    for ordem in ("recente", "prioridade"):
+        texto, r = pacotes.montar(proc, docs, ordem, teto_pacote=45_000)
+        assert len(texto) <= 45_000 and r["aperto"] > 0
+        assert "a" * 25_000 in texto                 # o auto (central) continua inteiro
+        assert "t" * 25_000 not in texto and "CORTADO" in texto   # o termo (não central) é cortado
+    a, ra = pacotes.montar(proc, docs, "recente", teto_pacote=45_000)
+    b, rb = pacotes.montar(proc, docs, "prioridade", teto_pacote=45_000)
+    sem_tam = lambda r: {k: v for k, v in r.items() if k != "caracteres"}   # o rótulo da ordem muda o tamanho
+    assert sem_tam(ra) == sem_tam(rb)                          # mesmo conteúdo nas duas ordens
+    sem_rotulo = lambda t: sorted(l for l in t.splitlines() if not l.startswith("== TEXTO"))
+    assert sem_rotulo(a) == sem_rotulo(b)
+
+
 def test_por_pergunta_preenche_o_que_faltou():
     d = lote.por_pergunta({"respostas": [{"pergunta": "p03", **_r("sim")}]})
     assert list(d) == [f"p{n}" for n in lote.NUMS] and d["p03"]["valor"] == "sim"
