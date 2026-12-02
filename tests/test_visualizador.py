@@ -87,6 +87,26 @@ def test_acha_o_modelo_mais_recente_com_caixa_antes_de_piloto(tmp_path):
     assert visualizador.achar_modelo(tmp_path) == caixa_velha
 
 
+def test_junta_as_rodadas_da_caixa_e_a_mais_nova_vale(tmp_path):
+    import os
+    assert visualizador.achar_modelos(tmp_path) == []
+    piloto = tmp_path / "modelo" / "piloto-2026-01-02-0000" / "modelo-respostas-piloto-2026-01-02-0000.csv"
+    _modelo_csv(piloto, [])
+    assert visualizador.achar_modelos(tmp_path) == [piloto]                 # sem caixa: o piloto
+    recentes = tmp_path / "modelo" / "caixa-2026-01-01-0000" / "modelo-respostas-caixa-2026-01-01-0000.csv"
+    antigos = tmp_path / "modelo" / "caixa-2026-01-03-0000" / "modelo-respostas-caixa-2026-01-03-0000.csv"
+    for i, a in enumerate([recentes, antigos]):
+        a.parent.mkdir(parents=True, exist_ok=True)
+        with a.open("w", encoding="utf-8-sig", newline="") as f:
+            f.write('"processo_numeros";"rodada"\n')
+            f.write(f'"111";"{a.parent.name}"\n"{222 + i * 111}";"{a.parent.name}"\n')
+        os.utime(a, (1_000_000 + i, 1_000_000 + i))
+    assert visualizador.achar_modelos(tmp_path) == [recentes, antigos]       # o piloto sai
+    junto = visualizador.ler_modelos(visualizador.achar_modelos(tmp_path))
+    assert set(junto) == {"111", "222", "333"}
+    assert junto["111"]["rodada"] == "caixa-2026-01-03-0000"                  # a mais nova vale
+
+
 def test_junta_as_respostas_do_modelo(tmp_path):
     linha = tabela.linha(NUMERO, MASCARA, "Caixa Fictícia", [arv(0, "1000001", "Auto de Infração 12345-B (1000001)")], HIST,
                          [cat(0, "1000001", "Auto de Infração 12345-B (1000001)")])

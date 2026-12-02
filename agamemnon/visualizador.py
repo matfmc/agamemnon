@@ -14,9 +14,9 @@ Se a caixa tiver um `respostas-*.csv` (de `agamemnon.respostas`), o mais recente
 cada pergunta já respondida vira uma coluna da lista, logo depois do processo, e o processo
 ganha a aba "Respostas".
 
-Se houver respostas do modelo (`modelo/<rodada>/modelo-respostas-*.csv`, de `agamemnon.lote`), a
-mais recente entra por cima: rodadas `caixa-*` antes de `piloto-*`, entre iguais a de arquivo mais
-novo. Na lista, o processo que o modelo já leu mostra o valor do modelo, marcado onde ele discorda
+Se houver respostas do modelo (`modelo/<rodada>/modelo-respostas-*.csv`, de `agamemnon.lote`),
+entram todas as rodadas `caixa-*`, juntas por processo, e onde duas leram o mesmo processo vale a
+de arquivo mais novo; sem rodada `caixa-*`, entra o piloto mais novo. Na lista, o processo que o modelo já leu mostra o valor do modelo, marcado onde ele discorda
 da referência ou corrige o GAIJUL; o que ainda não foi lido mostra o valor sem modelo. Na aba
 Respostas vêm valor, evidência, referência e revisão do modelo, e embaixo a resposta sem modelo.
 
@@ -257,6 +257,24 @@ def achar_modelo(da_caixa: Path) -> Path | None:
                key=lambda a: (a.parent.name.startswith("caixa-"), a.stat().st_mtime), default=None)
 
 
+def achar_modelos(da_caixa: Path) -> list[Path]:
+    """Os `modelo-respostas-*.csv` a juntar, do mais velho para o mais novo: todas as rodadas da
+    caixa inteira (`caixa-*`), que cobrem recortes diferentes (por exemplo, de 2022 em diante e
+    até 2021); sem nenhuma, só o piloto mais novo."""
+    arqs = list(da_caixa.glob("modelo/*/modelo-respostas-*.csv"))
+    caixa = [a for a in arqs if a.parent.name.startswith("caixa-")]
+    escolhidos = caixa or ([max(arqs, key=lambda a: a.stat().st_mtime)] if arqs else [])
+    return sorted(escolhidos, key=lambda a: a.stat().st_mtime)
+
+
+def ler_modelos(arquivos: list[Path]) -> dict[str, dict]:
+    """As linhas de várias rodadas por processo; onde duas leram o mesmo processo, vale a mais nova."""
+    modelo: dict[str, dict] = {}
+    for a in arquivos:
+        modelo.update(ler_modelo(a))
+    return modelo
+
+
 def ler_modelo(arquivo: Path) -> dict[str, dict]:
     """As linhas do `modelo-respostas-*.csv` por processo (só dígitos). Processo que o modelo
     ainda não leu não está no arquivo."""
@@ -283,17 +301,18 @@ def rodar(origem: str, pasta: str | None = None, abrir: bool = False) -> int:
                                                          if velha else ""), nivel="aviso" if velha else "info", etapa=0)
         else:
             diario.diga("sem respostas-*.csv na caixa: a página sai sem as respostas sem modelo", nivel="aviso", etapa=0)
-        arq_modelo = achar_modelo(da_caixa)
-        modelo = ler_modelo(arq_modelo) if arq_modelo else {}
-        if arq_modelo:
-            diario.diga(f"respostas do modelo: {arq_modelo.parent.name}/{arq_modelo.name} "
+        arqs_modelo = achar_modelos(da_caixa)
+        modelo = ler_modelos(arqs_modelo)
+        nomes_modelo = " + ".join(f"{a.parent.name}/{a.name}" for a in arqs_modelo)
+        if arqs_modelo:
+            diario.diga(f"respostas do modelo: {nomes_modelo} "
                         f"({_milhar(len(modelo))} de {_milhar(len(linhas))} processos lidos)", etapa=0)
         else:
             diario.diga("sem modelo-respostas-*.csv na caixa: a página sai sem as respostas do modelo", etapa=0)
         pagina = gerar(linhas, destino, origem, arq.name, lambda i, l: diario.andamento(
             f"gravando {l['processo']}", etapa=1, feitos=i, total=len(linhas), sem_linha=bool(i % 200 and i != len(linhas))),
             resp, arq_resp.name if arq_resp else "", config.OMNIUS_DADOS / "documentos",
-            modelo, f"{arq_modelo.parent.name}/{arq_modelo.name}" if arq_modelo else "")
+            modelo, nomes_modelo)
     except BaseException as e:
         diario.fim(f"interrompido: {type(e).__name__}", ok=False)
         raise
