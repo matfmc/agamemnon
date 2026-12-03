@@ -171,6 +171,22 @@ def motivos_lote1(planilha: dict[str, dict], conf: dict[str, dict]) -> dict[str,
     return saida
 
 
+ORDEM_ANOS = ["2022", "2023", "2024", "2021", "2020"]   # prioridade do lote 2 (decisão de 03/12/2026)
+
+
+def motivos_lote2(planilha: dict[str, dict], lote1: set[str]) -> dict[str, list[str]]:
+    """Os autos e embargos que não entraram no lote 1, na ordem de prioridade por ano do protocolo:
+    2022, 2023, 2024, 2021, 2020, depois os anteriores do mais novo para o mais antigo e, por último,
+    os posteriores a 2024."""
+    def chave(p: str):
+        ano = str(planilha[p].get("Ano do protocolo") or "")
+        if ano in ORDEM_ANOS:
+            return (0, ORDEM_ANOS.index(ano), p)
+        return (1, -int(ano), p) if ano.isdigit() and ano < "2020" else (2, ano, p)
+    resto = sorted((p for p in planilha if p not in lote1), key=chave)
+    return {p: [f"lote 2: revisão geral (ano do protocolo {planilha[p].get('Ano do protocolo')})"] for p in resto}
+
+
 # ---------------------------------------------------------------- dados do processo
 
 def ler_tabela_de(arquivo: Path, alvo: set[str]) -> dict[str, dict]:
@@ -400,14 +416,14 @@ def _digitos(p: str) -> str:
 
 
 def rodar(origem: str, planilha: str, rodada: str | None, piloto: int, paralelo: int, so: list[str] | None,
-          pasta: str | None) -> int:
+          pasta: str | None, lote: int = 1, pausas: int = LIMITE_PAUSAS) -> int:
     config.escolher_dados(pasta)
     da_caixa = config.CAIXAS / _pasta(origem)
     nome = rodada or datetime.now().strftime("%Y-%m-%d-%H%M")
     destino = da_caixa / "prescricao" / f"revisao-{nome}"
     (destino / "pacotes").mkdir(parents=True, exist_ok=True)
     (destino / "respostas").mkdir(parents=True, exist_ok=True)
-    diario = Diario("agamemnon", LOGS, tarefa=f"Revisão da prescrição pelo Sonnet (lote 1) · caixa {origem}",
+    diario = Diario("agamemnon", LOGS, tarefa=f"Revisão da prescrição pelo Sonnet (lote {lote}) · caixa {origem}",
                     unidade="processos", etapas=ETAPAS, destino=str(destino),
                     config={"Modelo": f"{MODELO} (claude -p, assinatura)", "Paralelo": str(paralelo)})
     try:
@@ -418,7 +434,14 @@ def rodar(origem: str, planilha: str, rodada: str | None, piloto: int, paralelo:
             antigos = ler_planilha(Path(planilha))
         else:
             antigos = ler_planilha(Path(planilha))
-            motivos = motivos_lote1(antigos, _confiancas(da_caixa))
+            if lote == 2:
+                feitos = set()
+                for f in (da_caixa / "prescricao").glob("revisao-*/lista.json"):
+                    if f.parent != destino:
+                        feitos |= set(json.loads(f.read_text(encoding="utf-8")))
+                motivos = motivos_lote2(antigos, feitos)
+            else:
+                motivos = motivos_lote1(antigos, _confiancas(da_caixa))
             lista_arq.write_text(json.dumps(motivos, ensure_ascii=False, indent=1), encoding="utf-8")
         alvo = list(motivos)
         if so:
@@ -435,7 +458,7 @@ def rodar(origem: str, planilha: str, rodada: str | None, piloto: int, paralelo:
             alvo = escolha[:piloto]
         feitos_antes = {f.stem for f in (destino / "respostas").glob("*.json")}
         pendentes = [p for p in alvo if _digitos(p) not in feitos_antes]
-        diario.diga(f"lote 1: {len(motivos)} processos; nesta chamada {len(alvo)}, {len(pendentes)} sem resposta", etapa=0)
+        diario.diga(f"lote {lote}: {len(motivos)} processos; nesta chamada {len(alvo)}, {len(pendentes)} sem resposta", etapa=0)
         if not pendentes:
             diario.fim("nada a fazer: todos têm resposta", feitos=len(alvo), total=len(alvo))
             return 0
@@ -472,7 +495,7 @@ def rodar(origem: str, planilha: str, rodada: str | None, piloto: int, paralelo:
                 if erro == "limite":
                     pausa.limite()
                     diario.diga(f"limite de uso da assinatura: pausa de {PAUSA_LIMITE // 60} min ({pausa.seguidas}ª)", nivel="aviso")
-                    if pausa.seguidas >= LIMITE_PAUSAS:
+                    if pausa.seguidas >= pausas:
                         cont["parou"] = True
                         return
                     continue
@@ -531,8 +554,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--paralelo", type=int, default=PARALELO)
     ap.add_argument("--so", nargs="*", help="só estes processos")
     ap.add_argument("--pasta")
+    ap.add_argument("--lote", type=int, default=1, choices=[1, 2],
+                    help="1: casos duvidosos; 2: os demais autos e embargos, por ano (2022, 2023, 2024, 2021, 2020...)")
+    ap.add_argument("--pausas", type=int, default=LIMITE_PAUSAS, help="pausas seguidas por limite de uso antes de parar")
     a = ap.parse_args(argv)
-    return rodar(a.origem, a.planilha, a.rodada, a.piloto, a.paralelo, a.so, a.pasta)
+    return rodar(a.origem, a.planilha, a.rodada, a.piloto, a.paralelo, a.so, a.pasta, a.lote, a.pausas)
 
 
 if __name__ == "__main__":

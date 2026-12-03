@@ -321,26 +321,28 @@ def gravar_planilha(origem: Path, resp: dict[str, dict], saida: Path) -> dict:
     return contagem
 
 
-def rodar(origem: str, planilha: str, rodada: str, pasta: str | None) -> int:
+def rodar(origem: str, planilha: str, rodadas: list[str], pasta: str | None) -> int:
     config.escolher_dados(pasta)
     da_caixa = config.CAIXAS / _pasta(origem)
-    destino = da_caixa / "prescricao" / f"revisao-{rodada}"
-    resp = ler_respostas(destino)
-    pasta_rel = destino / "relatorios"
-    pasta_rel.mkdir(exist_ok=True)
-    n_rel = 0
-    for p, r in resp.items():
-        if prescrito(r) and r["resposta"]["relatorio"]["aplica"]:
-            arq = pasta_rel / f"relatorio-prescricao-{_digitos(p)}.docx"
-            relatorio_docx(r, arq)
-            r["_relatorio"] = str(arq)
-            n_rel += 1
+    resp, n_rel = {}, 0
+    for rodada in rodadas:          # a rodada citada depois prevalece se o processo se repetir
+        destino = da_caixa / "prescricao" / f"revisao-{rodada}"
+        esta = ler_respostas(destino)
+        pasta_rel = destino / "relatorios"
+        pasta_rel.mkdir(exist_ok=True)
+        for p, r in esta.items():
+            if prescrito(r) and r["resposta"]["relatorio"]["aplica"]:
+                arq = pasta_rel / f"relatorio-prescricao-{_digitos(p)}.docx"
+                relatorio_docx(r, arq)
+                r["_relatorio"] = str(arq)
+                n_rel += 1
+        print(f"{rodada}: {len(esta)} respostas válidas")
+        resp.update(esta)
     hoje = date.today().isoformat()
     saida = da_caixa / f"consolidado-processos-{re.sub(r'\s+', '-', origem)}-{hoje}-revisao-prescricao.xlsx"
     contagem = gravar_planilha(Path(planilha), resp, saida)
     print(f"{len(resp)} respostas válidas · {n_rel} relatórios · {contagem}")
     print(f"planilha: {saida}")
-    print(f"relatórios: {pasta_rel}")
     return 0
 
 
@@ -348,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("origem")
     ap.add_argument("--planilha", required=True)
-    ap.add_argument("--rodada", required=True)
+    ap.add_argument("--rodada", required=True, nargs="+", help="uma ou mais rodadas (lote 1, lote 2...)")
     ap.add_argument("--pasta")
     a = ap.parse_args(argv)
     return rodar(a.origem, a.planilha, a.rodada, a.pasta)

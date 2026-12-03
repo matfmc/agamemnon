@@ -11,6 +11,8 @@ param(
     [string]$Rodada,
     [int]$Piloto = 0,
     [int]$Paralelo = 8,
+    [int]$Lote = 1,
+    [int]$Pausas = 6,
     [string]$Pasta = 'C:\Agamemnon\Agamemnon-dados'
 )
 
@@ -25,7 +27,7 @@ Set-Location $raiz
 New-Item -ItemType Directory -Force (Join-Path $raiz 'logs') | Out-Null
 $log = Join-Path $raiz ("logs\prescricao-revisao-{0}.log" -f (Get-Date -Format 'yyyy-MM-dd-HHmmss'))
 $argumentos = @('run', 'python', '-m', 'agamemnon.prescricao_revisao', $Origem, '--planilha', $Planilha,
-                '--paralelo', $Paralelo, '--pasta', $Pasta)
+                '--paralelo', $Paralelo, '--pasta', $Pasta, '--lote', $Lote, '--pausas', $Pausas)
 if ($Rodada) { $argumentos += @('--rodada', $Rodada) }
 if ($Piloto) { $argumentos += @('--piloto', $Piloto) }
 
