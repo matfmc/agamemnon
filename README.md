@@ -439,3 +439,25 @@ uv run python -m agamemnon.config   # confere os caminhos
 
 O estado e os logs (`estado/`, `logs/`) ficam na pasta do projeto, fora do git. Os dados
 coletados ficam na pasta de salvamento.
+
+## Revisão da prescrição pelo Sonnet
+
+Revê a prescrição processo a processo, com o processo inteiro (texto dos documentos já baixados), pelo
+`claude -p` em Sonnet e **pela assinatura do Claude** (o script tira `ANTHROPIC_API_KEY` do ambiente).
+Prompt em `agente/prescricao-revisao.md` (quadro de interrupção, quadro de prazos sem o texto riscado,
+OJN PFE/ICMBio nº 32/2021, dívida ativa e decisões não condenatórias) e schema em
+`agente/prescricao-revisao.schema.json`. O lote 1 sai da planilha consolidada: processos com auto ou
+embargo em branco, sem conclusão, com confiança baixa, com divergência entre colunas, já prescritos,
+com anulação, físicos digitalizados ou vencendo em menos de um ano.
+
+```powershell
+.\scripts\prescricao-revisao.ps1 -Planilha <consolidado.xlsx> -Rodada <nome> -Piloto 20   # piloto
+.\scripts\prescricao-revisao.ps1 -Planilha <consolidado.xlsx> -Rodada <nome> -Paralelo 12 # todos; retoma
+uv run python -m agamemnon.prescricao_revisao_saida "EI CT Itaituba" --planilha <consolidado.xlsx> --rodada <nome>
+```
+
+Guarda tudo em `<caixa>/prescricao/revisao-<rodada>/` (lista, pacotes, um JSON por processo, erros).
+No limite de uso da assinatura, pausa 10 min e tenta de novo, até 6 vezes. A saída é uma planilha nova
+(`...-revisao-prescricao.xlsx`) com as colunas antigas intactas e as "Nova –" ao lado, mais as abas
+"Revisão prescrição", "Divergências", "Marcos (revisão)" e "Revisão – Fontes", e minutas .docx do
+Relatório de Análise de Prescrição dos prescritos, em `relatorios/`.
