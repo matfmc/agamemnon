@@ -1,0 +1,119 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["processo", "tipo_caso", "auto", "prazo", "julgamentos", "divida_ativa", "decisao_prescricao_no_processo",
+               "vicios", "marcos", "intercorrente", "propriamente_dita", "executoria", "cabe_novo_auto",
+               "divergencias_planilha", "implicacoes", "relatorio", "lacunas", "confianca"],
+  "properties": {
+    "processo": {"type": "string"},
+    "tipo_caso": {"type": "string", "enum": ["auto de infração", "embargo sem auto", "apreensão sem auto", "auto em outro processo", "não é processo sancionador"]},
+    "auto": {
+      "type": "object", "additionalProperties": false,
+      "required": ["numero", "sei", "data_lavratura", "data_fato", "autuado", "cpf_cnpj_mascarado", "descricao", "multa", "cautelares", "processo_do_auto"],
+      "properties": {
+        "numero": {"type": "string"}, "sei": {"type": "string"},
+        "data_lavratura": {"type": "string", "description": "AAAA-MM-DD ou vazio"},
+        "data_fato": {"type": "string", "description": "AAAA-MM-DD ou vazio; data da infração ou da cessação"},
+        "autuado": {"type": "string"}, "cpf_cnpj_mascarado": {"type": "string"},
+        "descricao": {"type": "string"}, "multa": {"type": "string"},
+        "cautelares": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["tipo", "descricao", "sei"],
+          "properties": {"tipo": {"type": "string", "enum": ["embargo", "apreensão", "suspensão", "destinação sumária", "demolição", "outra"]},
+                         "descricao": {"type": "string"}, "sei": {"type": "string"}}}},
+        "processo_do_auto": {"type": "string", "description": "número do processo onde está o auto, se for outro"}
+      }
+    },
+    "prazo": {
+      "type": "object", "additionalProperties": false,
+      "required": ["artigos", "anos_min", "anos_max", "fundamento"],
+      "properties": {"artigos": {"type": "string"}, "anos_min": {"type": "integer"}, "anos_max": {"type": "integer"},
+                     "fundamento": {"type": "string", "description": "linha e página do Quadro de Prazos, condição verificada ou não"}}
+    },
+    "julgamentos": {
+      "type": "object", "additionalProperties": false,
+      "required": ["primeira", "segunda", "transito_em_julgado", "ciencia_lavratura"],
+      "properties": {
+        "primeira": {"$ref": "#/$defs/ato"}, "segunda": {"$ref": "#/$defs/ato"},
+        "transito_em_julgado": {"$ref": "#/$defs/ato"}, "ciencia_lavratura": {"$ref": "#/$defs/ato"}
+      }
+    },
+    "divida_ativa": {
+      "type": "object", "additionalProperties": false,
+      "required": ["encaminhado", "recorte_aplicado", "data", "sei", "documento", "efeito"],
+      "properties": {"encaminhado": {"type": "boolean"},
+                     "recorte_aplicado": {"type": "boolean", "description": "true = os documentos posteriores ao encaminhamento foram desconsiderados"},
+                     "data": {"type": "string"}, "sei": {"type": "string"},
+                     "documento": {"type": "string"}, "efeito": {"type": "string"}}
+    },
+    "decisao_prescricao_no_processo": {
+      "type": "object", "additionalProperties": false,
+      "required": ["existe", "data", "sei", "autoridade", "modalidade", "periodo", "alcance"],
+      "properties": {"existe": {"type": "boolean"}, "data": {"type": "string"}, "sei": {"type": "string"},
+                     "autoridade": {"type": "string"}, "modalidade": {"type": "string"},
+                     "periodo": {"type": "string"}, "alcance": {"type": "string"}}
+    },
+    "vicios": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["ato", "sei", "data", "natureza", "constatado_por", "decisao", "convalidacao", "itens_ojn", "efeito_intercorrente", "efeito_propriamente_dita"],
+      "properties": {"ato": {"type": "string"}, "sei": {"type": "string"}, "data": {"type": "string"},
+                     "natureza": {"type": "string", "enum": ["sanável", "insanável", "não identificado"]},
+                     "constatado_por": {"type": "string"}, "decisao": {"type": "string"}, "convalidacao": {"type": "string"},
+                     "itens_ojn": {"type": "string"}, "efeito_intercorrente": {"type": "string"}, "efeito_propriamente_dita": {"type": "string"}}}},
+    "marcos": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["data", "sei", "documento", "item_quadro", "quadro_intercorrente", "quadro_propriamente_dita", "conta_intercorrente", "conta_propriamente_dita", "justificativa"],
+      "properties": {
+        "data": {"type": "string", "description": "AAAA-MM-DD"}, "sei": {"type": "string"}, "documento": {"type": "string"},
+        "item_quadro": {"type": "string", "description": "1 a 37, ou vazio se não está no quadro"},
+        "quadro_intercorrente": {"type": "string", "enum": ["SIM", "NÃO", "Depende", "vazio", "fora do quadro"]},
+        "quadro_propriamente_dita": {"type": "string", "enum": ["SIM", "NÃO", "Depende", "vazio", "fora do quadro"]},
+        "conta_intercorrente": {"type": "string", "enum": ["S", "N"]},
+        "conta_propriamente_dita": {"type": "string", "enum": ["S", "N"]},
+        "justificativa": {"type": "string"}
+      }}},
+    "intercorrente": {"$ref": "#/$defs/conclusao"},
+    "propriamente_dita": {"$ref": "#/$defs/conclusao"},
+    "executoria": {
+      "type": "object", "additionalProperties": false,
+      "required": ["situacao", "data_consumacao", "fundamentacao"],
+      "properties": {"situacao": {"type": "string", "enum": ["prescrito", "não prescrito", "indeterminado", "não se aplica"]},
+                     "data_consumacao": {"type": "string"}, "fundamentacao": {"type": "string"}}
+    },
+    "cabe_novo_auto": {
+      "type": "object", "additionalProperties": false, "required": ["resposta", "ate", "justificativa"],
+      "properties": {"resposta": {"type": "string", "enum": ["sim", "não", "não se aplica", "indeterminado"]},
+                     "ate": {"type": "string"}, "justificativa": {"type": "string"}}
+    },
+    "divergencias_planilha": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["campo", "valor_planilha", "valor_documentos", "confirmada", "sei", "comentario"],
+      "properties": {"campo": {"type": "string"}, "valor_planilha": {"type": "string"}, "valor_documentos": {"type": "string"},
+                     "confirmada": {"type": "boolean", "description": "true = a planilha está errada"},
+                     "sei": {"type": "string"}, "comentario": {"type": "string"}}}},
+    "implicacoes": {"type": "string"},
+    "relatorio": {
+      "type": "object", "additionalProperties": false,
+      "required": ["aplica", "introducao", "historico", "conclusao", "quadro_tipo", "quadro_data", "sugestoes"],
+      "properties": {
+        "aplica": {"type": "boolean"}, "introducao": {"type": "string"},
+        "historico": {"type": "array", "items": {"type": "string"}},
+        "conclusao": {"type": "string"},
+        "quadro_tipo": {"type": "string", "description": "Intercorrente, Propriamente dita, Executória (uma ou mais)"},
+        "quadro_data": {"type": "string"},
+        "sugestoes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "lacunas": {"type": "array", "items": {"type": "string"}},
+    "confianca": {"type": "string", "enum": ["alta", "media", "baixa"]}
+  },
+  "$defs": {
+    "ato": {"type": "object", "additionalProperties": false, "required": ["resultado", "data", "sei"],
+            "properties": {"resultado": {"type": "string"}, "data": {"type": "string"}, "sei": {"type": "string"}}},
+    "conclusao": {"type": "object", "additionalProperties": false,
+      "required": ["situacao", "data_consumacao", "data_consumacao_com_suspensao_covid", "ato_inicio", "ato_seguinte", "unidade_com_carga", "proximo_vencimento", "fundamentacao"],
+      "properties": {
+        "situacao": {"type": "string", "enum": ["prescrito", "não prescrito", "indeterminado", "não se aplica"]},
+        "data_consumacao": {"type": "string"}, "data_consumacao_com_suspensao_covid": {"type": "string"},
+        "ato_inicio": {"type": "string", "description": "DD/MM/AAAA título (SEI)"}, "ato_seguinte": {"type": "string"},
+        "unidade_com_carga": {"type": "string"}, "proximo_vencimento": {"type": "string"},
+        "fundamentacao": {"type": "string"}
+      }}
+  }
+}
