@@ -302,6 +302,9 @@ def gravar_planilha(origem: Path, resp: dict[str, dict], saida: Path) -> dict:
         ("Lote 1", "Processos com auto ou embargo que estavam em branco, sem conclusão, com confiança baixa do modelo, com "
                    "divergência lógica entre colunas, já prescritos, com anulação de atos, processo físico digitalizado ou "
                    "vencimento em menos de um ano. O motivo está em 'Nova – Motivo da revisão'."),
+        ("Lote 2 (parcial)", "Os demais autos e embargos, por ano (2022, 2023, 2024, 2021, 2020...). Parado em 04/12/2026 depois "
+                             "de 318 processos de 2022: a conclusão sobre a prescrição mudou em 1 só; as correções foram na "
+                             "intimação para alegações finais (P18) e no próximo vencimento. Os demais ficaram sem revisão."),
         ("Como", "Claude Sonnet 5.5 (claude -p), um processo por vez, com o texto dos documentos já baixados do SEI (coleta de "
                  "23 e 24/11/2026), o prompt de análise de prescrição atualizado, o Quadro Sintético de interrupção (37 itens), "
                  "o Quadro de Prazos Prescricionais acima de 5 anos e a OJN PFE/ICMBio nº 32/2021."),
