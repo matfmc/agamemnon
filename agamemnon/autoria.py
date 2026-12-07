@@ -445,7 +445,6 @@ def analisar(origem: str, rodada: str, piloto: int, paralelo: int, so: list[str]
 
 def gerar_docx(origem: str, rodada: str, pasta: str | None) -> Path:
     from docx import Document
-    from docx.enum.text import WD_BREAK
     from docx.shared import Pt, RGBColor
 
     config.escolher_dados(pasta)
@@ -465,101 +464,24 @@ def gerar_docx(origem: str, rodada: str, pasta: str | None) -> Path:
         "confirmados. Conferir no SEI antes de usar.")
     aviso.runs[0].italic = True
 
-    doc.add_heading("Resumo", level=1)
-    t = doc.add_table(rows=1, cols=5)
-    t.style = "Light Grid Accent 1"
-    for c, nome in zip(t.rows[0].cells, ("Processo", "Termos", "Pontos de atenção", "Saneamento", "Confiança")):
-        c.text = nome
+    # Saída enxuta, a pedido: só a minuta e as pendências de cada processo. O resto da análise (termos, bens,
+    # conferências, decisão) continua nos JSONs de respostas/.
+    peso = {"pode comprometer a instrução": 0, "requer esclarecimento": 1, "erro material": 2, "informativo": 3}
     for r in regs:
         x = r["resposta"]
-        pts = x.get("pontos_atencao") or []
-        graves = sum(1 for q in pts if q.get("gravidade") == "pode comprometer a instrução")
-        linha = t.add_row().cells
-        linha[0].text = r["processo"]
-        linha[1].text = ", ".join(sorted({q["tipo"] for q in x.get("termos") or []})) or "-"
-        linha[2].text = f"{len(pts)}" + (f" ({graves} podem comprometer)" if graves else "")
-        linha[3].text = "sim" if (x.get("saneamento") or {}).get("necessario") else "não"
-        linha[4].text = x.get("confianca") or "-"
-
-    def campo(rotulo: str, valor: str):
-        par = doc.add_paragraph()
-        par.add_run(f"{rotulo}: ").bold = True
-        par.add_run(valor or "não informado")
-
-    for r in regs:
-        x = r["resposta"]
-        doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
         doc.add_heading(f"Processo {r['processo']}", level=1)
         if not r.get("schema_ok"):
             doc.add_paragraph("Atenção: a resposta do modelo não passou inteira na validação do schema.").runs[0].bold = True
-        doc.add_paragraph(x.get("resumo") or "")
 
-        doc.add_heading("Termos", level=2)
-        termos = x.get("termos") or []
-        if termos:
-            tt = doc.add_table(rows=1, cols=6)
-            tt.style = "Light Grid Accent 1"
-            for c, nome in zip(tt.rows[0].cells, ("Tipo", "Número", "SEI", "Data", "Situação", "Leitura")):
-                c.text = nome
-            for q in termos:
-                cel = tt.add_row().cells
-                for c, v in zip(cel, (q["tipo"], q["numero"], q["sei"], q["data"], q["situacao"], q["confirmacao"])):
-                    c.text = v or "-"
-            for q in termos:
-                if q.get("observacao"):
-                    doc.add_paragraph(f"{q['tipo'].capitalize()} {q['numero'] or ''} (SEI {q['sei'] or '-'}): {q['observacao']}",
-                                      style="List Bullet")
-        else:
-            doc.add_paragraph("Nenhum termo identificado.")
-
-        doc.add_heading("Dados da infração", level=2)
-        campo("Infração", f"{x['infracao']['descricao']} ({x['infracao']['fonte']})")
-        a = x["area_embargada"]
-        campo("Área embargada", f"{a['hectares'] or '[não informada]'} ha · {a['confirmacao']} · {a['fonte']}"
-              + (f" · {a['observacao']}" if a.get("observacao") else ""))
-        campo("Unidade de conservação", f"{x['unidade_conservacao']['nome']} ({x['unidade_conservacao']['fonte']})")
-        for c in x.get("coordenadas") or []:
-            doc.add_paragraph(f"{c['valor']} · {c['confirmacao']} · {c['fonte']}", style="List Bullet")
-
-        doc.add_heading("Minuta da notificação por edital (trecho variável)", level=2)
+        doc.add_heading("Minuta da notificação por edital", level=2)
         for par in re.split(r"\n\s*\n", x.get("minuta_edital") or ""):
             if par.strip():
                 doc.add_paragraph(par.strip())
 
-        doc.add_heading("Bens", level=2)
-        bens = x.get("bens") or []
-        if bens:
-            tb = doc.add_table(rows=1, cols=6)
-            tb.style = "Light Grid Accent 1"
-            for c, nome in zip(tb.rows[0].cells, ("Bem", "Qtd.", "Identificação", "Apreensão", "Destruição / guarda", "Destino")):
-                c.text = nome
-            for b in bens:
-                cel = tb.add_row().cells
-                destr = " · ".join(v for v in (b["termo_destruicao"], b["termo_guarda"]) if v)
-                for c, v in zip(cel, (b["descricao"] + (f" ({b['valor']})" if b.get("valor") else ""), b["quantidade"],
-                                      b["identificacao"], b["termo_apreensao"], destr, b["destino"])):
-                    c.text = v or "-"
-            for b in bens:
-                if b.get("observacao"):
-                    doc.add_paragraph(f"{b['descricao']}: {b['observacao']}", style="List Bullet")
-        else:
-            doc.add_paragraph("Nenhum bem identificado.")
-
-        doc.add_heading("Conferências", level=2)
-        campo("Bens apreendidos × destruídos × guarda", x.get("conferencia_bens"))
-        campo("Termos × relatório de fiscalização × mapa", x.get("conferencia_termos_relatorio_mapa"))
-
-        dec = x.get("decisao") or {}
-        if dec.get("existe"):
-            doc.add_heading("Decisão", level=2)
-            campo("Decisão", f"SEI {dec.get('sei') or '-'}, {dec.get('data') or 'sem data'}")
-            campo("Dispositivo", dec.get("dispositivo"))
-            campo("Bens objeto de perdimento", "; ".join(dec.get("bens_perdimento") or []) or "nenhum identificado")
-            campo("Bens remanescentes", dec.get("bens_remanescentes"))
-
-        doc.add_heading("Pontos de atenção", level=2)
-        pts = x.get("pontos_atencao") or []
-        peso = {"pode comprometer a instrução": 0, "requer esclarecimento": 1, "erro material": 2, "informativo": 3}
+        doc.add_heading("Pendências", level=2)
+        # Informativo fica de fora, menos indício de autoria, que pesa na escolha do edital.
+        pts = [q for q in x.get("pontos_atencao") or []
+               if q.get("gravidade") != "informativo" or q.get("tipo") == "indício de autoria"]
         for q in sorted(pts, key=lambda q: peso.get(q["gravidade"], 9)):
             par = doc.add_paragraph(style="List Bullet")
             run = par.add_run(f"[{q['gravidade']} · {q['tipo']}] ")
@@ -567,16 +489,17 @@ def gerar_docx(origem: str, rodada: str, pasta: str | None) -> Path:
             if q["gravidade"] == "pode comprometer a instrução":
                 run.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
             par.add_run(f"{q['descricao']} ({q['documentos']})")
-        if not pts:
-            doc.add_paragraph("Nenhum.")
-
         s = x.get("saneamento") or {}
-        doc.add_heading("Saneamento", level=2)
-        campo("Despacho de saneamento necessário", "sim" if s.get("necessario") else "não")
-        if s.get("motivo"):
-            campo("Motivo", s["motivo"])
-        campo("Despacho de destinação de bens necessário", "sim" if s.get("destinacao_bens_necessaria") else "não")
-        campo("Confiança da análise", x.get("confianca"))
+        if s.get("necessario"):
+            par = doc.add_paragraph(style="List Bullet")
+            par.add_run("[saneamento] ").bold = True
+            par.add_run(s.get("motivo") or "despacho de saneamento necessário")
+        if s.get("destinacao_bens_necessaria"):
+            par = doc.add_paragraph(style="List Bullet")
+            par.add_run("[destinação de bens] ").bold = True
+            par.add_run("despacho de destinação de bens necessário")
+        if not pts and not s.get("necessario") and not s.get("destinacao_bens_necessaria"):
+            doc.add_paragraph("Nenhuma.")
 
     arq = destino / f"autoria-desconhecida-{_pasta(origem)}-{rodada}.docx"
     doc.save(arq)
