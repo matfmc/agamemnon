@@ -462,3 +462,26 @@ No limite de uso da assinatura, pausa 10 min e tenta de novo, até 6 vezes. A sa
 (`...-revisao-prescricao.xlsx`) com as colunas antigas intactas e as "Nova –" ao lado, mais as abas
 "Revisão prescrição", "Divergências", "Marcos (revisão)" e "Revisão – Fontes", e minutas .docx do
 Relatório de Análise de Prescrição dos prescritos, em `relatorios/`.
+
+## Processos de autoria desconhecida (minuta de edital e pontos de atenção)
+
+```powershell
+.\scripts\autoria-caixa.ps1 -Etapa transcrever -Origem 'demanda1-juliana' -Rodada <nome> -Piloto 20 -Pasta <pasta> -NovaJanela
+.\scripts\autoria-caixa.ps1 -Etapa analisar    -Origem 'demanda1-juliana' -Rodada <nome> -Piloto 20 -Pasta <pasta> -NovaJanela
+.\scripts\autoria-caixa.ps1 -Etapa docx        -Origem 'demanda1-juliana' -Rodada <nome> -Pasta <pasta> -NovaJanela
+```
+
+Não vai ao SEI. Usa o `claude -p` pela assinatura do Claude, em três etapas (`agamemnon/autoria.py`):
+
+1. **transcrever** (Sonnet, 6 em paralelo): PDF sem texto ou com menos de 500 caracteres por página
+   e imagem viram PNG por página (`pypdfium2`), e o modelo transcreve pela ferramenta Read, com
+   `[ilegível]` e `[incerto: ...]` (`agente/autoria-transcricao.md`).
+2. **analisar** (Opus, um por vez): pacote com índice (cancelados e sem acesso marcados), andamentos
+   sem CPF, texto dos documentos, transcrições e coordenadas dos KML (soltos ou em ZIP). O modelo pode
+   abrir as imagens para confirmar dado duvidoso. Saída no schema `agente/autoria-analise.schema.json`:
+   termos, infração, área, UC, coordenadas, bens e destino, conferências, decisão e perdimento, minuta
+   do trecho variável do edital, pontos de atenção por gravidade e necessidade de saneamento.
+3. **docx**: um documento único com uma seção por processo.
+
+Tudo fica em `<caixa>\autoria\<rodada>\` (`imagens\`, `transcricoes\`, `pacotes\`, `respostas\`,
+`erros.jsonl` e o `.docx`). As etapas são retomáveis com a mesma `-Rodada`.

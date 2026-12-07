@@ -1,0 +1,54 @@
+# Processos de autoria desconhecida pelo modelo (claude -p, pela assinatura do Claude; sem chave de API).
+#
+#   .\scripts\autoria-caixa.ps1 -Etapa transcrever -Origem 'demanda1-juliana' -Rodada piloto -Piloto 20 -NovaJanela
+#   .\scripts\autoria-caixa.ps1 -Etapa analisar    -Origem 'demanda1-juliana' -Rodada piloto -Piloto 20 -NovaJanela
+#   .\scripts\autoria-caixa.ps1 -Etapa docx        -Origem 'demanda1-juliana' -Rodada piloto -NovaJanela
+#
+# transcrever: Sonnet, 6 em paralelo (-Paralelo muda). analisar: Opus, um por vez. Nao vai ao SEI.
+# Saida ao vivo na janela e no log em UTF-8 (logs\autoria-<etapa>-<hora>.log). Fecha sozinha 5 segundos
+# depois de terminar, com o codigo de saida no fim do log.
+param(
+    [Parameter(Mandatory = $true)][ValidateSet('transcrever', 'analisar', 'docx')][string]$Etapa,
+    [Parameter(Mandatory = $true)][string]$Origem,
+    [Parameter(Mandatory = $true)][string]$Rodada,
+    [int]$Piloto = 0,
+    [int]$Paralelo = 0,
+    [string]$Pasta = 'C:\Agamemnon\Agamemnon-dados',
+    [switch]$NovaJanela,
+    [switch]$JanelaPropria
+)
+
+$raiz = Split-Path -Parent $PSScriptRoot
+
+if ($NovaJanela) {
+    $argumentos = @('-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-JanelaPropria', '-Etapa', $Etapa,
+                    '-Origem', "`"$Origem`"", '-Rodada', "`"$Rodada`"", '-Piloto', $Piloto, '-Paralelo', $Paralelo,
+                    '-Pasta', "`"$Pasta`"")
+    if (Get-Command wt.exe -ErrorAction SilentlyContinue) {
+        Start-Process wt.exe -ArgumentList (@('-w', '0', 'new-tab', '-d', "`"$raiz`"", 'powershell.exe') + $argumentos)
+    } else {
+        Start-Process powershell.exe -ArgumentList $argumentos -WorkingDirectory $raiz
+    }
+    return
+}
+
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$env:PYTHONUTF8 = '1'
+$env:PYTHONUNBUFFERED = '1'
+Remove-Item Env:ANTHROPIC_API_KEY, Env:ANTHROPIC_WORKSPACE_ID -ErrorAction SilentlyContinue
+$Host.UI.RawUI.WindowTitle = "Autoria desconhecida - $Etapa - $Origem"
+
+Set-Location $raiz
+New-Item -ItemType Directory -Force (Join-Path $raiz 'logs') | Out-Null
+$log = Join-Path $raiz ("logs\autoria-{0}-{1}.log" -f $Etapa, (Get-Date -Format 'yyyy-MM-dd-HHmmss'))
+$argumentos = @('run', 'python', '-m', 'agamemnon.autoria', $Etapa, $Origem, '--rodada', $Rodada, '--pasta', $Pasta)
+if ($Piloto) { $argumentos += @('--piloto', $Piloto) }
+if ($Paralelo) { $argumentos += @('--paralelo', $Paralelo) }
+
+& uv @argumentos 2>&1 | ForEach-Object { $l = "$_"; Write-Host $l; Add-Content -LiteralPath $log -Value $l -Encoding utf8 }
+$codigo = $LASTEXITCODE
+Write-Host "codigo de saida: $codigo"
+Add-Content -LiteralPath $log -Value "codigo de saida: $codigo" -Encoding utf8
+Write-Host -NoNewline "fechando"
+1..5 | ForEach-Object { Start-Sleep -Seconds 1; Write-Host -NoNewline '.' }
+exit $codigo

@@ -1,0 +1,114 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["processo", "resumo", "termos", "infracao", "area_embargada", "unidade_conservacao", "coordenadas",
+               "bens", "conferencia_bens", "conferencia_termos_relatorio_mapa", "decisao", "minuta_edital",
+               "pontos_atencao", "saneamento", "imagens_consultadas", "confianca"],
+  "properties": {
+    "processo": {"type": "string"},
+    "resumo": {"type": "string", "description": "Duas ou três frases: o que aconteceu e em que pé está o processo"},
+    "termos": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["tipo", "numero", "sei", "data", "situacao", "confirmacao", "observacao"],
+        "properties": {
+          "tipo": {"type": "string", "enum": ["embargo", "apreensão", "destruição/inutilização", "demolição",
+                                              "guarda/controle de bens", "outro"]},
+          "numero": {"type": "string", "description": "Como está no documento; vazio se não houver"},
+          "sei": {"type": "string"},
+          "data": {"type": "string", "description": "AAAA-MM-DD ou vazio"},
+          "situacao": {"type": "string", "enum": ["válido", "cancelado", "substituído", "indeterminado"]},
+          "confirmacao": {"type": "string", "enum": ["confirmado", "parcialmente legível", "não confirmado"]},
+          "observacao": {"type": "string"}
+        }
+      }
+    },
+    "infracao": {
+      "type": "object", "additionalProperties": false, "required": ["descricao", "fonte"],
+      "properties": {"descricao": {"type": "string"}, "fonte": {"type": "string", "description": "SEI e página"}}
+    },
+    "area_embargada": {
+      "type": "object", "additionalProperties": false, "required": ["hectares", "fonte", "confirmacao", "observacao"],
+      "properties": {
+        "hectares": {"type": "string", "description": "Número como está no documento; vazio se não houver"},
+        "fonte": {"type": "string"},
+        "confirmacao": {"type": "string", "enum": ["confirmado", "divergente entre documentos", "não confirmado"]},
+        "observacao": {"type": "string"}
+      }
+    },
+    "unidade_conservacao": {
+      "type": "object", "additionalProperties": false, "required": ["nome", "fonte"],
+      "properties": {"nome": {"type": "string"}, "fonte": {"type": "string"}}
+    },
+    "coordenadas": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["valor", "fonte", "confirmacao"],
+        "properties": {
+          "valor": {"type": "string", "description": "Como está no documento, com o datum se houver"},
+          "fonte": {"type": "string"},
+          "confirmacao": {"type": "string", "enum": ["confirmado", "parcialmente legível", "não confirmado"]}
+        }
+      }
+    },
+    "bens": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["descricao", "quantidade", "identificacao", "valor", "termo_apreensao", "termo_destruicao",
+                     "termo_guarda", "destino", "observacao"],
+        "properties": {
+          "descricao": {"type": "string", "description": "Com marca e modelo, como no termo"},
+          "quantidade": {"type": "string"},
+          "identificacao": {"type": "string", "description": "Placa, série, chassi, cor; vazio se não houver"},
+          "valor": {"type": "string"},
+          "termo_apreensao": {"type": "string", "description": "Número e SEI, ou vazio"},
+          "termo_destruicao": {"type": "string"},
+          "termo_guarda": {"type": "string"},
+          "destino": {"type": "string", "enum": ["destruído/inutilizado", "demolido", "em guarda", "sem destino registrado",
+                                                  "destruído sem termo de apreensão", "perdimento", "indeterminado"]},
+          "observacao": {"type": "string"}
+        }
+      }
+    },
+    "conferencia_bens": {"type": "string", "description": "Resultado da conferência apreendido × destruído × guarda"},
+    "conferencia_termos_relatorio_mapa": {"type": "string"},
+    "decisao": {
+      "type": "object", "additionalProperties": false,
+      "required": ["existe", "sei", "data", "dispositivo", "bens_perdimento", "bens_remanescentes"],
+      "properties": {
+        "existe": {"type": "boolean"},
+        "sei": {"type": "string"},
+        "data": {"type": "string"},
+        "dispositivo": {"type": "string", "description": "O que a decisão determinou, em poucas linhas"},
+        "bens_perdimento": {"type": "array", "items": {"type": "string"}},
+        "bens_remanescentes": {"type": "string"}
+      }
+    },
+    "minuta_edital": {"type": "string", "description": "O trecho variável completo, pronto para colar, parágrafos separados por linha em branco"},
+    "pontos_atencao": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["tipo", "gravidade", "descricao", "documentos"],
+        "properties": {
+          "tipo": {"type": "string", "enum": ["inconsistência", "contradição", "omissão", "documento ausente", "termo cancelado",
+                                              "diligência pendente", "indício de autoria", "dado não confirmado", "outro"]},
+          "gravidade": {"type": "string", "enum": ["erro material", "requer esclarecimento", "pode comprometer a instrução", "informativo"]},
+          "descricao": {"type": "string"},
+          "documentos": {"type": "string", "description": "SEI, título curto e página"}
+        }
+      }
+    },
+    "saneamento": {
+      "type": "object", "additionalProperties": false, "required": ["necessario", "motivo", "destinacao_bens_necessaria"],
+      "properties": {
+        "necessario": {"type": "boolean"},
+        "motivo": {"type": "string"},
+        "destinacao_bens_necessaria": {"type": "boolean"}
+      }
+    },
+    "imagens_consultadas": {"type": "array", "items": {"type": "string"}, "description": "SEI das imagens abertas e por quê"},
+    "confianca": {"type": "string", "enum": ["alta", "média", "baixa"]}
+  }
+}
