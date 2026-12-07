@@ -18,7 +18,7 @@ formatos dos arquivos; aqui ficam as regras que não podem ser esquecidas entre 
 - **Login é de quem supervisiona.** Se o `.env` do Omnius não tiver usuário e senha, o Omnius
   pede na janela. Nunca digitar, pedir no chat nem gravar senha.
 - **Dados fora do git.** Tudo o que vem do SEI fica na pasta de salvamento
-  (`AGAMEMNON_DADOS` no `.env`; hoje `D:\Agamemnon\Agamemnon-dados`), nunca dentro de um repositório. O histórico tem
+  (`AGAMEMNON_DADOS` no `.env`; no notebook, `C:\Agamemnon\Agamemnon-dados`), nunca dentro de um repositório. O histórico tem
   CPF e nome de servidores: não colar no chat, em commit, em teste nem em documentação.
   Exemplos e testes usam sempre números fictícios (`99999.000001/2026-00`).
 - **O painel é só leitura.** O Corrin lê logs; não ganha botão, formulário nem edição de

@@ -429,7 +429,8 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 ## Ambiente
 
 Requer Python 3.12+, [uv](https://docs.astral.sh/uv/), o Claude Code (`claude.exe` do app desktop, logado)
-e o Omnius clonado ao lado (`C:\Users\MATHEUSFERREIRAMARQU\Desktop\omnius`, com `uv sync`).
+e o Omnius clonado ao lado, com `uv sync`. O caminho dele vai em `OMNIUS_DIR` no `.env` (sem ele, o
+padrão é `Desktop\omnius`); no notebook é `C:\Agamemnon\Agamemnon-codigo\omnius`.
 
 ```powershell
 copy .env.example .env   # ou montar-env.ps1, quando houver item no 1Password
