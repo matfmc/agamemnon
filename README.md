@@ -15,9 +15,11 @@ dos dados ainda serão definidos.
 
 ## Caixa em uso (regra dura)
 
-Toda ida ao SEI passa a caixa (unidade) ao Omnius e a mostra na tela. A caixa padrão do
-Agamemnon é a **Auto de Infração** (`AGAMEMNON_CAIXA` no `.env` muda o padrão). Outra caixa
-só quando quem roda pede, e aí o painel a destaca como fora da padrão.
+Toda ida ao SEI passa a caixa (unidade) ao Omnius e a mostra na tela. A caixa padrão é a
+caixa de trabalho de quem usa, `AGAMEMNON_CAIXA` no `.env` (sem ela, **Auto de Infração**),
+igual ao `SEI_UNIDADE` do Omnius; `AGAMEMNON_CAIXAS` lista todas as caixas da pessoa. Outra
+caixa só quando quem roda pede, e aí o Omnius avisa e o painel a destaca como fora da padrão.
+Nos exemplos abaixo, a caixa de trabalho é a Auto de Infração.
 
 ## Lista de uma caixa
 

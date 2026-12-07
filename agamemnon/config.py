@@ -21,6 +21,9 @@ DESKTOP = Path.home() / "Desktop"
 # Regra dura: a caixa (unidade do SEI) em que o Omnius navega para o Agamemnon. Outra
 # caixa só por pedido explícito de quem roda, e sempre mostrada na tela.
 CAIXA = os.getenv("AGAMEMNON_CAIXA") or "Auto de Infração"
+# Todas as caixas com que quem usa trabalha (separadas por `;`), combinadas na instalação.
+# Só informa: a navegação continua pela CAIXA, e outra caixa é sempre pedida por extenso.
+CAIXAS_TRABALHO = [c.strip() for c in (os.getenv("AGAMEMNON_CAIXAS") or CAIXA).split(";") if c.strip()]
 # Repositório do Omnius, que é quem navega no SEI. Padrão: a pasta ao lado deste repositório.
 OMNIUS_DIR = _caminho("OMNIUS_DIR", RAIZ.parent / "omnius")
 # Estado do loop e logs, fora do git.
@@ -108,4 +111,5 @@ if __name__ == "__main__":
         valor = globals()[nome]
         print(f"{nome:13} {valor}  {'ok' if valor.exists() else '(não existe)'}")
     print(f"{'CAIXA':13} {CAIXA}")
+    print(f"{'CAIXAS':13} {'; '.join(CAIXAS_TRABALHO)}")
     print(f"{'CLAUDE_EXE':13} {claude_exe()}")
