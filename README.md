@@ -467,9 +467,9 @@ Relatório de Análise de Prescrição dos prescritos, em `relatorios/`.
 ## Processos de autoria desconhecida (minuta de edital e pontos de atenção)
 
 ```powershell
-.\scripts\autoria-caixa.ps1 -Etapa transcrever -Origem 'demanda1-juliana' -Rodada <nome> -Piloto 20 -Pasta <pasta> -NovaJanela
-.\scripts\autoria-caixa.ps1 -Etapa analisar    -Origem 'demanda1-juliana' -Rodada <nome> -Piloto 20 -Pasta <pasta> -NovaJanela
-.\scripts\autoria-caixa.ps1 -Etapa docx        -Origem 'demanda1-juliana' -Rodada <nome> -Pasta <pasta> -NovaJanela
+.\scripts\autoria-caixa.ps1 -Etapa transcrever -Origem 'EI CT Itaituba' -Rodada <nome> -Piloto 20 -Pasta <pasta> -NovaJanela
+.\scripts\autoria-caixa.ps1 -Etapa analisar    -Origem 'EI CT Itaituba' -Rodada <nome> -Piloto 20 -Pasta <pasta> -NovaJanela
+.\scripts\autoria-caixa.ps1 -Etapa docx        -Origem 'EI CT Itaituba' -Rodada <nome> -Pasta <pasta> -NovaJanela
 ```
 
 Não vai ao SEI. Usa o `claude -p` pela assinatura do Claude, em três etapas (`agamemnon/autoria.py`):

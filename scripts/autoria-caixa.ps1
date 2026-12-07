@@ -1,8 +1,8 @@
 # Processos de autoria desconhecida pelo modelo (claude -p, pela assinatura do Claude; sem chave de API).
 #
-#   .\scripts\autoria-caixa.ps1 -Etapa transcrever -Origem 'demanda1-juliana' -Rodada piloto -Piloto 20 -NovaJanela
-#   .\scripts\autoria-caixa.ps1 -Etapa analisar    -Origem 'demanda1-juliana' -Rodada piloto -Piloto 20 -NovaJanela
-#   .\scripts\autoria-caixa.ps1 -Etapa docx        -Origem 'demanda1-juliana' -Rodada piloto -NovaJanela
+#   .\scripts\autoria-caixa.ps1 -Etapa transcrever -Origem 'EI CT Itaituba' -Rodada piloto -Piloto 20 -NovaJanela
+#   .\scripts\autoria-caixa.ps1 -Etapa analisar    -Origem 'EI CT Itaituba' -Rodada piloto -Piloto 20 -NovaJanela
+#   .\scripts\autoria-caixa.ps1 -Etapa docx        -Origem 'EI CT Itaituba' -Rodada piloto -NovaJanela
 #
 # transcrever: Sonnet, 6 em paralelo (-Paralelo muda). analisar: Opus, um por vez. Nao vai ao SEI.
 # Saida ao vivo na janela e no log em UTF-8 (logs\autoria-<etapa>-<hora>.log). Fecha sozinha 5 segundos
