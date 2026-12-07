@@ -5,7 +5,7 @@
     uv run python -m agamemnon.lote "EI CT Itaituba" --todos --ate 2021 --so-fiscalizacao --orcamento 15
     uv run python -m agamemnon.lote "EI CT Itaituba" --rodada <nome>        # retoma
 
-Precisa de ANTHROPIC_API_KEY e ANTHROPIC_WORKSPACE_ID no ambiente (o script
+Precisa de ANTHROPIC_API_KEY no ambiente; ANTHROPIC_WORKSPACE_ID é opcional (o script
 `scripts\\lote-caixa.ps1` os lê do 1Password). Nada é gravado com a chave.
 
 **Quais e em que ordem.** `--desde` deixa só os processos desse ano de protocolo em diante e
@@ -349,9 +349,10 @@ def consolidar(proc: dict, a: dict | None, b: dict | None, revisados: dict[str, 
 def cliente():
     import anthropic
     chave, ws = os.environ.get("ANTHROPIC_API_KEY"), os.environ.get("ANTHROPIC_WORKSPACE_ID")
-    if not chave or not ws:
-        raise SystemExit("faltam ANTHROPIC_API_KEY e ANTHROPIC_WORKSPACE_ID no ambiente (use scripts\\lote-caixa.ps1)")
-    return anthropic.Anthropic(api_key=chave, default_headers={"anthropic-workspace-id": ws}, max_retries=5)
+    if not chave:
+        raise SystemExit("falta ANTHROPIC_API_KEY no ambiente (use scripts\\lote-caixa.ps1)")
+    cabecalhos = {"anthropic-workspace-id": ws} if ws else None
+    return anthropic.Anthropic(api_key=chave, default_headers=cabecalhos, max_retries=5)
 
 
 def _custo(modelo: str, uso: dict) -> float:

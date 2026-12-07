@@ -13,8 +13,14 @@ param(
     [int]$Paralelo = 8,
     [int]$Lote = 1,
     [int]$Pausas = 6,
-    [string]$Pasta = 'C:\Agamemnon\Agamemnon-dados'
+    [string]$Pasta
 )
+if (-not $Pasta) {
+    # Sem -Pasta: a ultima pasta de salvamento usada (estado\pasta-de-salvamento.txt).
+    $lembrete = Join-Path (Split-Path -Parent $PSScriptRoot) 'estado\pasta-de-salvamento.txt'
+    if (Test-Path $lembrete) { $Pasta = (Get-Content -LiteralPath $lembrete -Encoding utf8 -TotalCount 1).Trim() }
+    if (-not $Pasta) { Write-Host 'Informe a pasta de salvamento com -Pasta.'; exit 1 }
+}
 
 $raiz = Split-Path -Parent $PSScriptRoot
 [Console]::OutputEncoding = [Text.Encoding]::UTF8

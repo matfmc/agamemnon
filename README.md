@@ -93,7 +93,7 @@ Todo catálogo grava ao lado `inacessiveis-documentos-<data-hora>.csv` (um por d
 veio, com o motivo: sem acesso pela caixa, cancelado, movido) e `inacessiveis-processos-...csv`.
 Com `-Inacessiveis <csv>` e `-Caixa`, a rodada tenta de novo, por outra caixa, só os processos
 desse CSV que valem a tentativa; o que já veio não volta ao SEI. Usar outra caixa é exceção à
-regra da Auto de Infração: só a pedido do Matheus.
+regra da Auto de Infração: só a pedido de quem supervisiona.
 
 Na janela aparece a barra dos processos e, embaixo, uma linha por sessão com o documento que
 ela está baixando. O cartão do Corrin mostra o mesmo, mais documentos/s e MB/s.
@@ -307,8 +307,9 @@ e fica só na pasta de salvamento.
 
 Não vai ao SEI. Responde as 21 perguntas do formulário com o modelo, pela Message Batches API
 (metade do preço, resposta em minutos ou horas), e usa as respostas sem modelo e o GAIJUL só
-como referência. O script lê a chave do 1Password (item `chave api Claude`) e o workspace (item
-`omnius`); nada é gravado. O andamento aparece no Corrin.
+como referência. A chave vem de `scripts\chave-claude.ps1`: `ANTHROPIC_API_KEY` já no ambiente, o
+1Password (item `chave api Claude`, workspace no item `omnius`) ou digitada na janela, sem aparecer;
+nada é gravado. O andamento aparece na janela e no Corrin, se estiver aberto.
 
 `-Desde` deixa só os processos desse ano de protocolo em diante. A ordem é a de prioridade:
 autos de infração primeiro, do ano mais antigo do escopo ao mais novo, depois os demais. A
@@ -430,7 +431,7 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 
 Requer Python 3.12+, [uv](https://docs.astral.sh/uv/), o Claude Code (`claude.exe` do app desktop, logado)
 e o Omnius clonado ao lado, com `uv sync`. O caminho dele vai em `OMNIUS_DIR` no `.env` (sem ele, o
-padrão é `Desktop\omnius`); no notebook é `C:\Agamemnon\Agamemnon-codigo\omnius`.
+padrão é a pasta `omnius` ao lado deste repositório).
 
 ```powershell
 copy .env.example .env   # ou montar-env.ps1, quando houver item no 1Password

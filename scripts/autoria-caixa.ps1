@@ -13,10 +13,16 @@ param(
     [Parameter(Mandatory = $true)][string]$Rodada,
     [int]$Piloto = 0,
     [int]$Paralelo = 0,
-    [string]$Pasta = 'C:\Agamemnon\Agamemnon-dados',
+    [string]$Pasta,
     [switch]$NovaJanela,
     [switch]$JanelaPropria
 )
+if (-not $Pasta) {
+    # Sem -Pasta: a ultima pasta de salvamento usada (estado\pasta-de-salvamento.txt).
+    $lembrete = Join-Path (Split-Path -Parent $PSScriptRoot) 'estado\pasta-de-salvamento.txt'
+    if (Test-Path $lembrete) { $Pasta = (Get-Content -LiteralPath $lembrete -Encoding utf8 -TotalCount 1).Trim() }
+    if (-not $Pasta) { Write-Host 'Informe a pasta de salvamento com -Pasta.'; exit 1 }
+}
 
 $raiz = Split-Path -Parent $PSScriptRoot
 
