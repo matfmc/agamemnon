@@ -214,7 +214,7 @@ def main(args: list[str]) -> None:
     numeros = ["".join(c for c in a if c.isdigit()) for a in args if not a.startswith("--")]
     if not numeros:
         raise SystemExit(__doc__)
-    config.escolher_dados(pasta)
+    config.escolher_dados(pasta, seletor=True)
     # Cada linha vai para a janela e para o diário, que o painel web (Corrin) lê.
     diario = Diario("agamemnon", LOGS, tarefa=f"Árvore de {len(numeros)} processo(s)", caixa=caixa,
                     caixa_padrao=omnius.CAIXA, unidade="processos", destino=str(config.EXTRACAO),

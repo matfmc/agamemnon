@@ -95,7 +95,7 @@ def rodar(origem: str, caixa: str, limite: int = 0, paralelo: int = 8, pasta: st
     abertura(Console())
     print(f"CAIXA EM USO (navegação): {caixa}" + ("" if caixa == omnius.CAIXA else f"   (fora da padrão, que é {omnius.CAIXA})"))
     print(f"LISTA DE ORIGEM:          caixa {origem}\n")
-    config.escolher_dados(pasta)
+    config.escolher_dados(pasta, seletor=True)
     arq_lista, numeros = numeros_da_caixa(origem)
     if limite:
         numeros = numeros[:limite]

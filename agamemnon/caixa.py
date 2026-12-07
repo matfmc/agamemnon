@@ -126,7 +126,7 @@ def listar(caixa: str, esperado: int | None = None, pasta: str | None = None) ->
     abertura(Console())
     print(f"CAIXA EM USO: {caixa}" + ("" if caixa == omnius.CAIXA else f"   (fora da padrão, que é {omnius.CAIXA})"))
     print()
-    config.escolher_dados(pasta)
+    config.escolher_dados(pasta, seletor=True)
     destino = config.CAIXAS / _pasta(caixa)
     arq_csv = destino / f"processos-{datetime.now():%Y-%m-%d}.csv"
     diario = Diario("agamemnon", LOGS, tarefa=f"Lista da caixa {caixa}", caixa=caixa, caixa_padrao=omnius.CAIXA,

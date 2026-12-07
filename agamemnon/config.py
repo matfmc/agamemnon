@@ -62,10 +62,64 @@ def _lembrada() -> Path:
     return DADOS_PADRAO
 
 
-def escolher_dados(pasta: str | Path | None = None) -> Path:
+def _problema(pasta: Path) -> str | None:
+    """Por que a pasta não serve para salvar o que vem do SEI, ou None se serve."""
+    if not pasta.is_absolute():
+        return f"informe o caminho completo, e não '{pasta}'"
+    repo = dentro_de_git(pasta)
+    return f"{pasta} fica dentro do repositório git {repo}" if repo else None
+
+
+def _seletor_ligado() -> bool:
+    return os.getenv("AGAMEMNON_SELETOR", "1") != "0" and "PYTEST_CURRENT_TEST" not in os.environ
+
+
+def _selecionar_pasta(inicial: Path) -> Path | None:
+    """Janela do Windows para escolher a pasta de salvamento, aberta na última usada.
+    Devolve None se a pessoa cancelar; levanta RuntimeError se não der para abrir a janela."""
+    try:
+        import tkinter
+        from tkinter import filedialog, messagebox
+        raiz = tkinter.Tk()
+    except Exception as erro:  # sem tkinter ou sem tela
+        raise RuntimeError(erro) from erro
+    raiz.withdraw()
+    raiz.attributes("-topmost", True)
+    raiz.update()
+    try:
+        while True:
+            escolha = filedialog.askdirectory(
+                parent=raiz, mustexist=False,
+                initialdir=str(inicial if inicial.exists() else Path.home()),
+                title="Onde salvar o que vier do SEI? (fora de repositório git; tem dado pessoal)")
+            if not escolha:
+                return None
+            pasta = Path(escolha)
+            problema = _problema(pasta)
+            if problema is None:
+                return pasta
+            messagebox.showerror("Pasta recusada", f"{problema}.\n\nEscolha outra pasta.", parent=raiz)
+    finally:
+        raiz.destroy()
+
+
+def escolher_dados(pasta: str | Path | None = None, *, seletor: bool = False) -> Path:
     """Pergunta a pasta de salvamento a quem está rodando (Enter mantém a última) e a
     guarda para a próxima vez. Com `pasta` (a opção --pasta) ou sem terminal, não pergunta.
-    Pasta dentro de repositório git é recusada."""
+    Com `seletor` (rodadas que baixam do SEI), abre a janela do Windows de escolher pasta,
+    na última usada; cancelar encerra sem baixar nada. AGAMEMNON_SELETOR=0 volta à pergunta
+    no terminal. Pasta dentro de repositório git é recusada."""
+    if pasta is None and seletor and _seletor_ligado():
+        print("PASTA DE SALVAMENTO: escolha na janela que abriu (pode estar atrás desta).")
+        try:
+            selecionada = _selecionar_pasta(DADOS)
+        except RuntimeError as erro:
+            print(f"  Não consegui abrir a janela de escolher pasta ({erro}); pergunto aqui.")
+        else:
+            if selecionada is None:
+                raise SystemExit("Escolha da pasta cancelada: nada foi baixado.")
+            print(f"  {selecionada}\n")
+            pasta = selecionada
     perguntar = pasta is None and sys.stdin.isatty()
     escolhida = Path(pasta) if pasta else DADOS
     while True:

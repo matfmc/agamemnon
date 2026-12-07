@@ -206,7 +206,7 @@ def rodar(origem: str, caixa: str, top: int, paralelo: int | None, pasta: str | 
         print(f"O QUE BAIXA:              só os inacessíveis de {Path(inacessiveis).name}; o que já veio não volta ao SEI\n")
     else:
         print("O QUE BAIXA:              TODOS os documentos; sem acesso fica 'NÃO OBTEVE ACESSO'\n")
-    config.escolher_dados(pasta)
+    config.escolher_dados(pasta, seletor=True)
     arq_arvores, processos = escolher(origem, top)
     paralelo = paralelo or PADRAO_SESSOES
     print(f"SESSÕES DO SEI: {paralelo}")

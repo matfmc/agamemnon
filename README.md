@@ -386,9 +386,12 @@ sem mudar a página.
 
 ## Pasta de salvamento
 
-Tudo o que vem do SEI tem dado pessoal e fica fora de qualquer repositório git. Todo programa
-que coleta começa pedindo a pasta de salvamento: Enter mantém a última usada, e uma pasta
-dentro de repositório git é recusada. `--pasta` (ou `-Pasta` no script) responde sem perguntar.
+Tudo o que vem do SEI tem dado pessoal e fica fora de qualquer repositório git. As rodadas que
+baixam do SEI (lista da caixa, árvores, históricos e documentos) começam abrindo a janela do
+Windows de escolher pasta, já na última usada; dá para criar uma pasta nova nela. Cancelar
+encerra sem baixar nada, e uma pasta dentro de repositório git é recusada com aviso. Os demais
+programas perguntam no terminal (Enter mantém a última). `--pasta` (ou `-Pasta` no script)
+responde sem perguntar, e `AGAMEMNON_SELETOR=0` no `.env` troca a janela pela pergunta no terminal.
 
 | Dentro da pasta | O que é |
 |---|---|
