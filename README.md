@@ -430,6 +430,7 @@ A sugestão da primeira vez é `Desktop\Agamemnon-dados` (ou `AGAMEMNON_DADOS` n
 | `agamemnon/visualizador.html` | A página em si, sem dado nenhum; o gerador a copia para a pasta de salvamento |
 | `agamemnon/mudancas.py` | Compara uma coleta com a anterior e grava o relatório do que mudou |
 | `agamemnon/arvore.py` | Baixa a árvore no SEI pelo Omnius e exporta tudo dela (`arvore.json` e `documentos.csv`): unidade geradora, assinaturas, formato, acesso, pastas |
+| `agamemnon/decisao.py` | Regras da Decisão de 1ª instância: do rascunho à minuta marcada que o Omnius grava no SEI |
 | `scripts/` | Scripts PowerShell (janelas de acompanhamento e, depois, o loop) |
 
 ## Ambiente
@@ -491,3 +492,50 @@ Não vai ao SEI. Usa o `claude -p` pela assinatura do Claude, em três etapas (`
 
 Tudo fica em `<caixa>\autoria\<rodada>\` (`imagens\`, `transcricoes\`, `pacotes\`, `respostas\`,
 `erros.jsonl` e o `.docx`). As etapas são retomáveis com a mesma `-Rodada`.
+
+## Decisões de 1ª instância (minutas para o Omnius)
+
+```powershell
+uv run python -m agamemnon.decisao 'C:\Agamemnon\Agamemnon-dados\agamemnon\decisoes\rascunhos'
+ascunhos'
+```
+
+Não vai ao SEI. Lê um rascunho por processo (TXT UTF-8 nomeado pelos 17 dígitos, sem
+marcação), aplica as regras da decisão, confere o conteúdo e grava a minuta marcada em
+`rascunhos\marcadas\` (ou em `--saida`). Quem grava no SEI é o Omnius, com
+`incluir-documento --gravar --minutas <marcadas>` (guia em `docs/inclusao-decisoes-sei.md`
+do Omnius). A divisão: **as regras ficam aqui; o Omnius só executa as marcas e confere que o
+SEI gravou exatamente o que a minuta pede.**
+
+Rascunho:
+
+```text
+PROCESSO 99999.000001/2026-00
+INTERESSADO: AUTOR NÃO IDENTIFICADO
+TERMO DE EMBARGO: ABCD1234
+UNIDADE DE CONSERVAÇÃO: PARQUE NACIONAL FICTÍCIO
+
+Trata-se de processo [...] a partir do Termo de Embargo ABCD1234 [...]:
+
+“Descrição copiada do termo.”
+
+Considerando que o julgamento [...] é de competência da Equipe de Julgamento Unificada de Primeira Instância – EJUNI [...];
+
+Decide-se pela homologação do Termo de Embargo ABCD1234. [...]
+
+Equipe de Julgamento Unificada de Primeira Instância
+EJUNI/CGPRO/ICMBio
+```
+
+Regras (`agamemnon/decisao.py`):
+
+- **Tabela:** sem CPF, vai `-------`. As linhas que começam com `TERMO` vão juntas para a
+  linha AUTO DE INFRAÇÃO do modelo do SEI, com o rótulo trocado.
+- **Itálico:** o parágrafo que começa com aspas (a descrição citada do termo).
+- **Negrito:** a assinatura; cada menção `Termo de <tipo> <código>` aos termos da tabela; o
+  nome da Equipe de Julgamento Unificada de Primeira Instância onde aparecer.
+- **Conferência de conteúdo:** o rascunho é do processo do nome do arquivo; tem interessado,
+  unidade de conservação e termo; cada termo da tabela é citado no corpo; há a descrição
+  entre aspas. Rascunho com problema não gera minuta, e a rodada sai com código 1.
+
+Os rascunhos têm dados dos processos: ficam na pasta de salvamento, fora do git.
