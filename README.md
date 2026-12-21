@@ -496,7 +496,7 @@ Tudo fica em `<caixa>\autoria\<rodada>\` (`imagens\`, `transcricoes\`, `pacotes\
 ## Decisões de 1ª instância (minutas para o Omnius)
 
 ```powershell
-uv run python -m agamemnon.decisao 'C:\Agamemnon\Agamemnon-dados\agamemnon\decisoes\rascunhos'
+uv run python -m agamemnon.decisao 'C:\Users\matfm\Desktop\ICMBio\Agamemnon-dados\agamemnon\decisoes\rascunhos'
 ascunhos'
 ```
 
